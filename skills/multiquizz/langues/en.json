@@ -585,7 +585,7 @@
   "question_suivante": "Next question",
   "question_precedente": "Previous question",
   "afficher_cette_aide": "Show this help",
-  "aide_theme": "Change how your quizzes look (Bubble by default): in Claude Code, type <kbd>/quizz theme</kbd>.",
+  "aide_theme": "Change how your quizzes look (Bubble by default): in Claude Code, type <kbd>/multiquizz theme</kbd>.",
   "precedent": "Previous",
   "suivant": "Next",
   "ce_qui_cloche_titre": "What's off",
@@ -604,7 +604,7 @@
   "guillemets_neutralises": "“”«»"
  },
  "build": {
-  "astuce_theme": "tip: your quizzes use Bubble, the default theme; you can change how they look with /quizz theme",
+  "astuce_theme": "tip: your quizzes use Bubble, the default theme; you can change how they look with /multiquizz theme",
   "apercu_titre": "Quiz themes",
   "apercu_intro": "The same question in every theme, light and dark when it has both. To pick one, tell Claude its name.",
   "apercu_mode_sombre": "dark",

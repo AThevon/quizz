@@ -1,5 +1,5 @@
 ---
-name: quizz
+name: multiquizz
 description: "Transforme les questions ouvertes du moment (choix de design, décisions, arbitrages) en un artefact claude.ai où l'utilisateur répond par choix multiples, avec recos, conséquences en clair et visuels. Ses réponses s'enregistrent dans l'artefact et Claude les relit ensuite. Solo par défaut ; « à plusieurs » le rend partageable. Argument facultatif : le sujet ou la liste des questions ; « thème ... » règle l'apparence des quiz. À proposer de toi-même (une ligne, sans lancer) dès que tu t'apprêtes à lui poser 5 questions ouvertes ou plus d'un coup, ou un choix qui se regarde."
 user-invocable: true
 argument-hint: "[sujet, questions, ou thème ...]"
@@ -8,13 +8,13 @@ allowed-tools: Read, Write, Bash, Glob, Grep, Skill, Artifact, ArtifactData, Art
 
 # Quizz
 
-L'utilisateur lance `/quizz` quand il veut répondre aux décisions en attente sans lire un mur de texte. Tu en fais une page de questions à choix, publiée en artefact privé, où ses réponses s'enregistrent toutes seules. Ensuite tu les relis, tu appliques, et tu lui rends compte dans la page.
+L'utilisateur lance `/multiquizz` quand il veut répondre aux décisions en attente sans lire un mur de texte. Tu en fais une page de questions à choix, publiée en artefact privé, où ses réponses s'enregistrent toutes seules. Ensuite tu les relis, tu appliques, et tu lui rends compte dans la page.
 
-**Quand le proposer.** Jusqu'à 4 questions simples, sans rien à montrer : pose-les directement avec l'outil de questions de Claude Code (`AskUserQuestion`, aperçus et notes compris), c'est immédiat. À partir de 5 questions, ou dès qu'un choix se regarde (maquette, mise en page, palette), ou s'il veut répondre depuis son téléphone : propose le quiz en une ligne (« Je t'en fais un quiz ? ») au lieu d'un pavé ; s'il dit oui, lance ce skill. S'il lance `/quizz` lui-même, fais le quiz quel que soit le nombre.
+**Quand le proposer.** Jusqu'à 4 questions simples, sans rien à montrer : pose-les directement avec l'outil de questions de Claude Code (`AskUserQuestion`, aperçus et notes compris), c'est immédiat. À partir de 5 questions, ou dès qu'un choix se regarde (maquette, mise en page, palette), ou s'il veut répondre depuis son téléphone : propose le quiz en une ligne (« Je t'en fais un quiz ? ») au lieu d'un pavé ; s'il dit oui, lance ce skill. S'il lance `/multiquizz` lui-même, fais le quiz quel que soit le nombre.
 
 **Solo par défaut.** Le quiz est pour lui seul : ni avis, ni divergences, ni `implique`. S'il dit « à plusieurs », « multiplayer », « en équipe », « with others » ou qu'il va le partager, au lancement ou plus tard, lis `${CLAUDE_SKILL_DIR}/references/a-plusieurs.md` et suis-le.
 
-**À lire seulement quand ça sert** (dans `${CLAUDE_SKILL_DIR}/references/`) : `a-plusieurs.md` (quiz partagé), `messages.md` (une décision appelle un message Slack, mail, DM), `registre.md` (avant un quiz et après application), `themes.md` (`/quizz thème ...`).
+**À lire seulement quand ça sert** (dans `${CLAUDE_SKILL_DIR}/references/`) : `a-plusieurs.md` (quiz partagé), `messages.md` (une décision appelle un message Slack, mail, DM), `registre.md` (avant un quiz et après application), `themes.md` (`/multiquizz thème ...`).
 
 ## 1. Rassembler les questions
 
@@ -144,7 +144,7 @@ Quand l'utilisateur trouve que le quiz part de travers, il clique « Recadrer »
 4. `build.py`, puis republie au même lien (même `file_path` dans la session, sinon `url`), mêmes capacités.
 5. `ArtifactData` `set`, collection `recadrage`, doc `<tour>`, données `{"fait": "<le>"}` : la page encore ouverte lui dit de recharger. Mets aussi à jour `messages/<tour>` si des messages n'ont plus lieu d'être.
 6. Marque le fil du commentaire résolu, et dis-lui en une ligne ce qui a changé.
-7. Garde la leçon : ce que tu avais mal compris et pourquoi (mauvaise source, hypothèse implicite, mauvais niveau de détail) va dans une mémoire de feedback sur ses quiz (mets à jour celle qui existe). Relis-la avant chaque nouveau `/quizz`.
+7. Garde la leçon : ce que tu avais mal compris et pourquoi (mauvaise source, hypothèse implicite, mauvais niveau de détail) va dans une mémoire de feedback sur ses quiz (mets à jour celle qui existe). Relis-la avant chaque nouveau `/multiquizz`.
 
 ## 6. Approfondir
 
@@ -157,4 +157,4 @@ Quand `bilan/<tour>` existe, la page propose « Approfondir » avec un champ « 
 
 ## 7. Thème
 
-`/quizz thème [description]` (l'argument commence par « thème » ou « theme ») : on règle l'apparence de ses quiz, on ne fait pas de quiz. Lis `references/themes.md` et suis-le.
+`/multiquizz thème [description]` (l'argument commence par « thème » ou « theme ») : on règle l'apparence de ses quiz, on ne fait pas de quiz. Lis `references/themes.md` et suis-le.
