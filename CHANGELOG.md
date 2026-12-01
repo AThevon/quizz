@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org/). Details for each version are on the [Releases](https://github.com/AThevon/quizz/releases) page.
 
+## 1.11.0 (2026-12-01)
+
+- The skill is now `/multiquizz` (it was `/quizz`), to tell it apart from other quiz skills you may have. In a plugin listing it shows as `quizz:multiquizz`. Everything else stays: themes with `/multiquizz theme`, your `~/.claude/quizz-theme.json` and decision log keep working as they are.
+
 ## 1.10.0 (2026-11-26)
 
 - Phone-friendly answering: on a touch screen, every text field uses at least 16 px, so Safari on iPhone no longer zooms the page each time you type a note.

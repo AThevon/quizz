@@ -2,8 +2,8 @@
   "name": "quizz",
   "owner": { "name": "AThevon" },
   "metadata": {
-    "description": "/quizz for Claude Code: pending questions become a clickable quiz, Claude applies your answers.",
-    "version": "1.10.0"
+    "description": "/multiquizz for Claude Code: pending questions become a clickable quiz, Claude applies your answers.",
+    "version": "1.11.0"
   },
   "plugins": [
     {

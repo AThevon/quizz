@@ -23,9 +23,9 @@ Chaque personne a un thème, valable pour tous ses quiz, rangé dans `~/.claude/
 
 **Aperçu** : `python3 "${CLAUDE_SKILL_DIR}/build.py" --apercu <scratchpad>/apercu.html [thème|chemin ...]` montre la même question et un bouton dans chaque thème, en clair et en sombre, avec le vrai CSS du gabarit (sans argument : les cinq livrés). Ajoute `--langue en` quand la personne te parle en anglais : l'aperçu passe en anglais. Publie-le en artefact (sans capacités, `icon: "palette"`) pour faire choisir.
 
-**`/quizz thème [description]`** (l'argument commence par « thème » ou « theme ») : on règle le thème, on ne fait pas de quiz.
+**`/multiquizz thème [description]`** (l'argument commence par « thème » ou « theme ») : on règle le thème, on ne fait pas de quiz.
 1. Lis le thème perso actuel s'il existe, et dis-le en une ligne.
-2. Le nom d'un thème livré (`/quizz thème ardoise`) : pas d'aperçu ni de thèses, passe à l'étape 5 avec `{"nom": "Ardoise", "base": "ardoise"}`. Sans description : publie l'aperçu des thèmes livrés et demande lequel, ou « décris-moi ce que tu veux ».
+2. Le nom d'un thème livré (`/multiquizz thème ardoise`) : pas d'aperçu ni de thèses, passe à l'étape 5 avec `{"nom": "Ardoise", "base": "ardoise"}`. Sans description : publie l'aperçu des thèmes livrés et demande lequel, ou « décris-moi ce que tu veux ».
 3. Avec une description : propose 3 thèses de style distinctes (palette, polices, arrondi, densité, et une phrase d'intention chacune), tirées de la description et, si on est dans un projet, de son identité visuelle (config Tailwind, tokens, logo). Si le plugin genjutsu est installé (skill `genjutsu:paint` listé), appuie-toi sur sa démarche de direction artistique et ses règles anti-cliché pour formuler les thèses, mais en version courte : ni MASTER.md, ni implémentation, ni audit, seulement les thèses. Sinon, la description suffit.
    Une thèse peut porter une matière (`matiere`, en partant de `"base": "bubble"` pour une bulle de verre d'une autre couleur : `teinte` et `accent` suffisent) quand la description appelle du verre, de la profondeur, du très arrondi.
 4. Écris chaque thèse en fichier de thème dans le scratchpad, construis l'aperçu avec elles (plus le thème actuel pour comparer), publie-le, et demande laquelle garder (ou ce qu'il faut ajuster).

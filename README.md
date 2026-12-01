@@ -1,6 +1,6 @@
 <div align="center">
 
-# /quizz
+# /multiquizz
 
 **Pending questions become a clickable quiz. Claude applies your answers.**
 
@@ -15,13 +15,13 @@ A Claude Code plugin: instead of a wall of questions in the terminal, Claude pub
 [![interface](https://img.shields.io/badge/interface-English%20%7C%20French-33c2a4?style=flat-square)](#in-the-page)
 [![last commit](https://img.shields.io/github/last-commit/AThevon/quizz?label=last%20commit&color=33c2a4&style=flat-square)](https://github.com/AThevon/quizz/commits/main)
 
-<img src="assets/readme/hero-bubble.webp" alt="A /quizz quiz in Bubble, the default theme: the question overview on the left, a question with two drawn landing page variants, Claude's pick." width="900">
+<img src="assets/readme/hero-bubble.webp" alt="A /multiquizz quiz in Bubble, the default theme: the question overview on the left, a question with two drawn landing page variants, Claude's pick." width="900">
 
 </div>
 
 ## Why
 
-When a task has five decisions pending, asking them in the terminal gives you a block of text you end up skimming. `/quizz` turns it into a page: one question per decision, short options, Claude's pick, and what a choice costs before you make it. You answer in two minutes, Claude reads your answers, applies them, and writes in the page what it did.
+When a task has five decisions pending, asking them in the terminal gives you a block of text you end up skimming. `/multiquizz` turns it into a page: one question per decision, short options, Claude's pick, and what a choice costs before you make it. You answer in two minutes, Claude reads your answers, applies them, and writes in the page what it did.
 
 For four questions or fewer, Claude asks them right in the terminal. Beyond that, or as soon as a choice is something you need to look at (a mockup, a palette), it offers you a quiz.
 
@@ -36,7 +36,7 @@ For four questions or fewer, Claude asks them right in the terminal. Beyond that
 In Claude Code:
 
 ```
-/plugin marketplace add AThevon/quizz
+/plugin marketplace add AThevon/multiquizz
 /plugin install quizz@quizz
 ```
 
@@ -48,11 +48,11 @@ To get new versions: `/plugin`, Marketplaces tab, `quizz`, Enable auto-update.
 
 | command | what it does |
 |---|---|
-| `/quizz` | a quiz on the open questions of the session. Claude also offers it on its own when it has several |
-| `/quizz <topic>` | a quiz on a specific topic |
+| `/multiquizz` | a quiz on the open questions of the session. Claude also offers it on its own when it has several |
+| `/multiquizz <topic>` | a quiz on a specific topic |
 | "with others" | at launch or later: the quiz becomes shareable, with review and settling of disagreements |
-| `/quizz theme` | pick how your quizzes look among the built-in themes, from a preview |
-| `/quizz theme <description>` | Claude suggests three custom themes, you keep the one you like |
+| `/multiquizz theme` | pick how your quizzes look among the built-in themes, from a preview |
+| `/multiquizz theme <description>` | Claude suggests three custom themes, you keep the one you like |
 
 ## In the page
 
@@ -101,15 +101,15 @@ Five built-in themes, light and dark when the theme has both. Bubble is the defa
     <td><img src="assets/readme/theme-signal.webp" alt="The signal theme"><br><b>signal</b>: white, black and safety orange, compact, for short quizzes.</td>
     <td>
       <b>Changing the theme</b><br><br>
-      <code>/quizz theme</code>: a preview of the built-in themes, you choose.<br><br>
-      <code>/quizz theme ardoise</code>: straight to a built-in theme.<br><br>
-      <code>/quizz theme dark, midnight blue, very rounded</code>: three custom suggestions.<br><br>
+      <code>/multiquizz theme</code>: a preview of the built-in themes, you choose.<br><br>
+      <code>/multiquizz theme ardoise</code>: straight to a built-in theme.<br><br>
+      <code>/multiquizz theme dark, midnight blue, very rounded</code>: three custom suggestions.<br><br>
       Your choice lives in <code>~/.claude/quizz-theme.json</code> and applies to all your quizzes. The page reminds you of it in its <code>?</code> help.
     </td>
   </tr>
 </table>
 
-A custom theme starts from a base and only gives what changes. The full format is in [`skills/quizz/references/themes.md`](skills/quizz/references/themes.md). Readability is guaranteed at build time: colors that are too faint are corrected just enough, keeping their hue.
+A custom theme starts from a base and only gives what changes. The full format is in [`skills/multiquizz/references/themes.md`](skills/multiquizz/references/themes.md). Readability is guaranteed at build time: colors that are too faint are corrected just enough, keeping their hue.
 
 ## Requirements
 
@@ -117,7 +117,7 @@ A custom theme starts from a base and only gives what changes. The full format i
 - `python3`, standard library only.
 - Chrome or Chromium to check the visuals (optional; `QUIZZ_CHROME` to point to one).
 
-If you installed an old version by hand in `~/.claude/skills/quizz`, delete that folder: otherwise two `/quizz` compete.
+If you installed an old version by hand in `~/.claude/skills/quizz`, delete that folder: otherwise two `/multiquizz` compete.
 
 ## License
 
