@@ -1,6 +1,6 @@
 {
   "nom": "Signal",
-  "description": "Blanc net, noir franc et orange de balisage, angles vifs et mise en page serrée : pour les quiz courts qu'on traite vite. Clair d'abord, un sombre noir.",
+  "description": "Crisp white, solid black and safety orange, sharp corners and a tight layout: for short quizzes you get through fast. Light first, with a black dark mode.",
   "base": "ardoise",
   "prefere": "clair",
   "clair": {

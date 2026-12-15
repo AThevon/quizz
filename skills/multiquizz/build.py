@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Remplit template.html avec un fichier de questions et vérifie les données avant.
+"""Fills template.html with a questions file, after checking the data.
 
-Usage : python3 build.py questions.json sortie/index.html [--theme <nom|chemin>]
-        python3 build.py --apercu sortie/apercu.html [--langue en] [thème ...]
+Usage: python3 build.py questions.json output/index.html [--theme <name|path>]
+       python3 build.py --apercu output/preview.html [--langue en] [theme ...]
 
-Thème : --theme, sinon le champ "theme" du quiz, sinon ~/.claude/quizz-theme.json, sinon bubble. Les thèmes
-livrés sont dans themes/ ; un thème perso part d'une base et ne donne que ce qui change. Les couleurs trop peu
-contrastées sont corrigées ici (juste assez, teinte gardée) et chaque correction est affichée.
+Theme: --theme, else the quiz's "theme" field, else ~/.claude/quizz-theme.json, else bubble. The built-in
+themes are in themes/; a personal theme starts from a base and only gives what changes. Colors with too little
+contrast are corrected here (just enough, hue kept) and every correction is printed.
 
-Langue : le champ "langue" du quiz ("fr" par défaut, ou "en") choisit les textes de l'interface, rangés dans
-langues/<code>.json et posés à la place des marqueurs {{clé}} du gabarit. Les données du quiz, elles, restent telles
-que Claude les a écrites, dans la langue de la personne.
+Language: the quiz's "langue" field ("fr" by default, or "en") picks the interface texts, stored in
+languages/<code>.json and put in place of the template's {{key}} markers. The quiz data itself stays exactly
+as Claude wrote it, in the person's language.
 
-Le remplacement se fait ici plutôt qu'avec sed : un « & » ou un « / » dans le texte ne casse
-rien, le nom est échappé pour <title>, et chaque « < » du JSON devient \\u003c pour ne jamais
-fermer la balise <script> qui le contient.
+The replacement is done here rather than with sed: an "&" or a "/" in the text breaks
+nothing, the name is escaped for <title>, and every "<" in the JSON becomes \\u003c so it can never
+close the <script> tag that holds it.
 """
 import colorsys
 import hashlib
@@ -30,30 +30,30 @@ from pathlib import Path
 SEGMENT = re.compile(r"^[A-Za-z0-9_.~:@+-]{1,60}$")
 TYPES = ("choix", "multi", "texte")
 FORMATS = ("slack", "markdown", "texte")
-CONTEXTE_MAX = 12000  # contexte global de Creuse, en caractères
-FOND_MAX = 8000  # fond d'une question
-POIDS = ("leger", "moyen", "lourd")  # poids d'un « implique » d'option
+CONTEXTE_MAX = 12000  # global context for "Dig in", in characters
+FOND_MAX = 8000  # a question's background (fond)
+POIDS = ("leger", "moyen", "lourd")  # weight of an option's "implique"
 IMPLIQUE_MAX = 400
-# Une durée chiffrée (« 2 jours », « 30 min ») : jamais dans un « implique », qui ne dit que ce que le code montre.
-# Une estimation d'effort (jours, semaines, sprints...), pas une valeur factuelle comme « un délai de 12 s ».
+# A duration in figures ("2 days", "30 min"): never in an "implique", which only says what the code shows.
+# An effort estimate (days, weeks, sprints...), not a factual value such as "a 12 s delay".
 DUREE = re.compile(r"\d+(?:[.,]\d+)?\s*(?:j|jours?|sem|semaines?|sprints?|days?|weeks?|jours?-homme|heures? de (?:travail|dev))\b",
                    re.IGNORECASE)
 VISUELS_PAR_QUESTION = 4
 VISUEL_ALT_MAX = 600
 VISUEL_LEGENDE_MAX = 240
-VISUEL_CODE_MAX = 20000  # html + css d'un visuel dessiné, en caractères : ça part dans la page et dans Creuse
-VISUEL_COTE_MAX = 100000  # côté lu dans un fichier : au-delà, le fichier est hostile ou abîmé
+VISUEL_CODE_MAX = 20000  # html + css of a drawn visual, in characters: it goes into the page and into "Dig in"
+VISUEL_COTE_MAX = 100000  # side length read from a file: beyond this, the file is hostile or damaged
 VISUEL_TOILE_BORNES = (80, 2400)
-# Limites de publication d'un artefact : 15 Mo par fichier, 64 Mo et 255 fichiers par publication (la page en est un).
+# Publishing limits of an artifact: 15 MB per file, 64 MB and 255 files per publish (the page is one of them).
 IMAGE_OCTETS_MAX = 15 * 1024 * 1024
 IMAGES_OCTETS_MAX = 64 * 1024 * 1024
 IMAGES_NOMBRE_MAX = 254
-IMAGE_LOURDE = 3 * 1024 * 1024  # au-delà, le build le signale : la page charge lentement
+IMAGE_LOURDE = 3 * 1024 * 1024  # beyond this, the build says so: the page loads slowly
 
-# Un visuel dessiné est une image vivante : ni script, ni élément qui charge ou embarque autre chose, et rien
-# d'extérieur (une page publiée n'a pas de réseau). Refusé ici pour donner une erreur claire plutôt qu'un rendu cassé.
-# Ce n'est pas la barrière de sécurité : html.parser ne découpe pas le HTML comme un navigateur. La barrière est
-# visuelPropre dans le gabarit, qui filtre l'arbre réellement analysé.
+# A drawn visual is a live image: no script, no element that loads or embeds something else, and nothing
+# external (a published page has no network). Refused here to give a clear error rather than a broken rendering.
+# This is not the security barrier: html.parser does not split HTML the way a browser does. The barrier is
+# visuelPropre in the template, which filters the tree as actually parsed.
 BALISES_INTERDITES = {"script", "iframe", "frame", "frameset", "object", "embed", "applet", "link", "meta", "base",
                       "html", "head", "body", "title", "noscript", "template", "slot"}
 ATTRS_URL = {"src", "href", "xlink:href", "poster", "action", "formaction", "data", "background", "ping"}
@@ -65,7 +65,7 @@ CSS_RACINE = re.compile(r"(?<![\w.#-])(?:html|body)\b(?=[^{}]*\{)|:root\b", re.I
 
 
 def css_lisible(css):
-    """Le CSS tel que le navigateur le lit : u\\72l( vaut url(, et les commentaires ne comptent pas."""
+    """The CSS as the browser reads it: u\\72l( means url(, and comments don't count."""
     def un(m):
         if m.group(2):
             return m.group(2)
@@ -78,19 +78,19 @@ def erreurs_css(css):
     err = []
     css = css_lisible(css)
     if CSS_INTERDIT.search(css):
-        err.append("@import, image-set() et src() sont refusés : une page publiée ne charge rien d'ailleurs")
+        err.append("@import, image-set() and src() are refused: a published page loads nothing from elsewhere")
     for m in CSS_URL.finditer(css):
         cible = next((g for g in m.groups() if g is not None), "")
         if not URL_PERMISE.match(cible):
-            err.append(f"url({cible[:60]}) : seules les data:image et les ancres # passent, une page publiée ne charge rien d'ailleurs")
+            err.append(f"url({cible[:60]}): only data:image and # anchors are allowed, a published page loads nothing from elsewhere")
             break
     if CSS_RACINE.search(css):
-        err.append("sélecteur html, body ou :root : le visuel a son propre arbre, ils n'y atteignent rien ; utilise :host ou une classe")
+        err.append("selector html, body or :root: the visual has its own tree, they reach nothing in it; use :host or a class")
     return err
 
 
 class LectureVisuel(HTMLParser):
-    """Relève ce qu'un visuel dessiné n'a pas le droit de contenir."""
+    """Collects what a drawn visual is not allowed to contain."""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -99,17 +99,17 @@ class LectureVisuel(HTMLParser):
     def handle_starttag(self, tag, attrs):
         tag = tag.lower()
         if tag in BALISES_INTERDITES:
-            self.erreurs.append(f"balise <{tag}> interdite : un visuel est une image vivante, sans script ni contenu extérieur")
+            self.erreurs.append(f"<{tag}> tag forbidden: a visual is a live image, with no script or external content")
         for nom, val in attrs:
             nom = nom.lower()
             if nom.startswith("on"):
-                self.erreurs.append(f"attribut {nom} interdit : pas de script dans un visuel")
+                self.erreurs.append(f"{nom} attribute forbidden: no script in a visual")
             elif nom == "srcset":
-                self.erreurs.append("srcset refusé : un seul src suffit à un visuel")
+                self.erreurs.append("srcset refused: a single src is enough for a visual")
             elif nom in ATTRS_URL and not URL_PERMISE.match(val or ""):
-                self.erreurs.append(f"{nom}={(val or '')[:60]!r} : seules les data:image et les ancres # passent")
+                self.erreurs.append(f"{nom}={(val or '')[:60]!r}: only data:image and # anchors are allowed")
             elif "url(" in (val or "").lower() or nom == "style":
-                self.erreurs += [e for e in erreurs_css(val or "") if not e.startswith("sélecteur")]
+                self.erreurs += [e for e in erreurs_css(val or "") if not e.startswith("selector")]
         self.pile.append(tag)
 
     def handle_startendtag(self, tag, attrs):
@@ -127,70 +127,70 @@ class LectureVisuel(HTMLParser):
 
 
 def check_visuel(v, where, errors):
-    """Un visuel : dessiné {"html", "css"?, "largeur"?, "hauteur"?} ou fichier {"src"}, avec "alt" et "legende"?.
-    alt est obligatoire : c'est le texte de secours, et Claude n'a rien d'autre quand il ne peut pas regarder."""
+    """A visual: drawn {"html", "css"?, "largeur"?, "hauteur"?} or a file {"src"}, with "alt" and "legende"?.
+    alt is required: it is the fallback text, and all Claude has when it cannot look."""
     if not isinstance(v, dict) or set(v) - {"html", "css", "largeur", "hauteur", "src", "alt", "legende"}:
-        errors.append(f"{where} : visuel attendu sous la forme {{\"html\": \"<div>...</div>\", \"css\": \"...\", \"alt\": \"ce qu'on y voit\"}} "
-                      "ou {\"src\": \"capture.png\", \"alt\": \"ce qu'on y voit\"}")
+        errors.append(f"{where}: a visual must look like {{\"html\": \"<div>...</div>\", \"css\": \"...\", \"alt\": \"what it shows\"}} "
+                      "or {\"src\": \"capture.png\", \"alt\": \"what it shows\"}")
         return
     alt = v.get("alt")
     if not isinstance(alt, str) or not alt.strip():
-        errors.append(f"{where} : visuel sans alt (ce qu'on y voit, concrètement : texte de secours et description pour Claude)")
+        errors.append(f"{where}: visual without alt (what it shows, concretely: fallback text and description for Claude)")
     elif len(alt) > VISUEL_ALT_MAX:
-        errors.append(f"{where} : alt trop long ({len(alt)} caractères, {VISUEL_ALT_MAX} au plus)")
+        errors.append(f"{where}: alt too long ({len(alt)} characters, {VISUEL_ALT_MAX} at most)")
     leg = v.get("legende")
     if leg is not None and (not isinstance(leg, str) or not leg.strip()):
-        errors.append(f"{where} : legende : texte non vide attendu (ou retire le champ)")
+        errors.append(f"{where}: legende: must be non-empty text (or remove the field)")
     elif leg is not None and len(leg) > VISUEL_LEGENDE_MAX:
-        errors.append(f"{where} : legende trop longue ({len(leg)} caractères, {VISUEL_LEGENDE_MAX} au plus)")
+        errors.append(f"{where}: legende too long ({len(leg)} characters, {VISUEL_LEGENDE_MAX} at most)")
     if ("html" in v) == ("src" in v):
-        errors.append(f"{where} : un visuel a soit html (dessiné), soit src (fichier), pas les deux")
+        errors.append(f"{where}: a visual has either html (drawn) or src (file), not both")
         return
     if "src" in v:
         if set(v) & {"css", "largeur", "hauteur"}:
-            errors.append(f"{where} : css, largeur et hauteur ne valent que pour un visuel dessiné (html)")
+            errors.append(f"{where}: css, largeur and hauteur only apply to a drawn visual (html)")
         src = v["src"]
         if not isinstance(src, str) or not src.strip():
-            errors.append(f"{where} : src : chemin du fichier attendu, absolu ou relatif au JSON")
+            errors.append(f"{where}: src: must be a file path, absolute or relative to the JSON")
         elif re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", src) or src.startswith("//"):
-            errors.append(f"{where} : src {src[:60]!r} : un fichier local est attendu, pas une URL (une page publiée ne charge "
-                          "rien d'ailleurs) ; télécharge-le d'abord, ou dessine le visuel en html")
+            errors.append(f"{where}: src {src[:60]!r}: must be a local file, not a URL (a published page loads "
+                          "nothing from elsewhere); download it first, or draw the visual in html")
         return
     code, css = v["html"], v.get("css", "")
     if not isinstance(code, str) or not code.strip():
-        errors.append(f"{where} : html : code du visuel attendu, non vide")
+        errors.append(f"{where}: html: must be the visual's code, not empty")
         return
     if not isinstance(css, str):
-        errors.append(f"{where} : css : texte attendu")
+        errors.append(f"{where}: css: must be text")
         return
     if len(code) + len(css) > VISUEL_CODE_MAX:
-        errors.append(f"{where} : visuel trop long ({len(code) + len(css)} caractères de html et css, {VISUEL_CODE_MAX} au plus)")
-    # Pas de toile par défaut : une valeur imposée faisait tout dessiner en paysage. La forme suit ce qu'on montre.
+        errors.append(f"{where}: visual too long ({len(code) + len(css)} characters of html and css, {VISUEL_CODE_MAX} at most)")
+    # No default canvas: an imposed value had everything drawn in landscape. The shape follows what is shown.
     for k in ("largeur", "hauteur"):
         if k not in v:
-            errors.append(f"{where} : {k} manquante : choisis la toile selon ce que tu montres (écran de téléphone 390 x 844, "
-                          "carte carrée 480 x 480, page de bureau 1280 x 800, bouton seul 360 x 160...), pas une taille par habitude")
+            errors.append(f"{where}: {k} missing: choose the canvas to fit what you show (phone screen 390 x 844, "
+                          "square card 480 x 480, desktop page 1280 x 800, single button 360 x 160...), not a size out of habit")
         elif (isinstance(v[k], bool) or not isinstance(v[k], int)
               or not VISUEL_TOILE_BORNES[0] <= v[k] <= VISUEL_TOILE_BORNES[1]):
-            errors.append(f"{where} : {k} : nombre entier de {VISUEL_TOILE_BORNES[0]} à {VISUEL_TOILE_BORNES[1]} (px de la toile)")
+            errors.append(f"{where}: {k}: must be an integer from {VISUEL_TOILE_BORNES[0]} to {VISUEL_TOILE_BORNES[1]} (canvas px)")
     if "<![" in code or "<?" in code:
-        errors.append(f"{where} : visuel : <![ et <? sont refusés (CDATA, instructions) : écris du HTML simple")
+        errors.append(f"{where}: visual: <![ and <? are refused (CDATA, instructions): write plain HTML")
         return
     if re.search(r"&(?:mdash|#0*8212|#x0*2014);?", code, re.IGNORECASE) or re.search(r"\\0*2014", code + css):
-        errors.append(f"{where} : visuel : tiret cadratin encodé (entité ou \\2014), le remplacer par un tiret simple ou reformuler")
+        errors.append(f"{where}: visual: encoded em dash (entity or \\2014), replace it with a plain hyphen or rephrase")
     lecture = LectureVisuel()
     try:
         lecture.feed(code)
         lecture.close()
     except (AssertionError, NotImplementedError, ValueError):
-        errors.append(f"{where} : visuel : html illisible, écris du HTML simple")
+        errors.append(f"{where}: visual: unreadable html, write plain HTML")
         return
     for e in dict.fromkeys(lecture.erreurs + erreurs_css(css)):
-        errors.append(f"{where} : visuel : {e}")
+        errors.append(f"{where}: visual: {e}")
 
 
 def visuels_du_quiz(data):
-    """Chaque visuel du quiz, avec où il est : [(où, visuel)]. Seulement les objets, la forme a été vérifiée avant."""
+    """Every visual of the quiz, with where it is: [(where, visual)]. Objects only, the shape was checked before."""
     out = []
     for q in data.get("questions") or []:
         if not isinstance(q, dict):
@@ -219,7 +219,7 @@ def dimensions_svg(octets):
 
 
 def orientation_jpeg(octets):
-    """Orientation EXIF d'un JPEG (1 à 8), 1 sans EXIF lisible."""
+    """EXIF orientation of a JPEG (1 to 8), 1 without readable EXIF."""
     i = 2
     while i + 4 < len(octets) and octets[i] == 0xFF:
         m = octets[i + 1]
@@ -242,9 +242,9 @@ def orientation_jpeg(octets):
 
 
 def format_image(octets, nom):
-    """(extension, largeur, hauteur) lus dans le fichier lui-même, pas dans son nom : une capture mal nommée passe,
-    un autre format ou un en-tête illisible ne passe pas. None sinon. Seul l'en-tête est lu : un fichier coupé plus loin
-    passe ici, et la page dit alors « Visuel introuvable »."""
+    """(extension, width, height) read from the file itself, not from its name: a misnamed capture passes,
+    another format or an unreadable header does not. None otherwise. Only the header is read: a file cut off further
+    on passes here, and the page then says "Visual not found"."""
     try:
         if octets[:8] == b"\x89PNG\r\n\x1a\n":
             w, h = struct.unpack(">II", octets[16:24])
@@ -253,8 +253,8 @@ def format_image(octets, nom):
             w, h = struct.unpack("<HH", octets[6:10])
             return "gif", w, h
         if octets[:2] == b"\xff\xd8":
-            # Une photo de téléphone est souvent stockée couchée, avec une orientation EXIF que le navigateur applique :
-            # sans l'échange, la place réservée aurait la forme inverse de l'image affichée.
+            # A phone photo is often stored lying down, with an EXIF orientation that the browser applies:
+            # without the swap, the reserved space would have the inverse shape of the displayed image.
             tourne = orientation_jpeg(octets) in (5, 6, 7, 8)
             i = 2
             while i + 9 < len(octets):
@@ -292,10 +292,10 @@ def format_image(octets, nom):
 
 
 def preparer_images(data, racine, erreurs):
-    """Complète chaque visuel : w et h (toile d'un dessiné, taille lue dans le fichier sinon) réservent sa place avant
-    chargement. Un fichier est vérifié et src devient images/<empreinte>.<ext> : le nom neutre ne dit rien du contenu
-    (comparaison à l'aveugle), une image répétée n'est publiée qu'une fois et une nouvelle version change d'URL.
-    Rend {chemin publié: octets}."""
+    """Completes each visual: w and h (the canvas of a drawn one, else the size read from the file) reserve its space
+    before loading. A file is checked and src becomes images/<hash>.<ext>: the neutral name says nothing about the
+    content (blind comparison), a repeated image is published only once and a new version changes URL.
+    Returns {published path: bytes}."""
     fichiers, reperes = {}, []
     for ou, im in visuels_du_quiz(data):
         if isinstance(im.get("html"), str):
@@ -303,227 +303,227 @@ def preparer_images(data, racine, erreurs):
             continue
         src = im.get("src")
         if not isinstance(src, str) or not src.strip() or re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", src) or src.startswith("//"):
-            continue  # déjà signalé par check_visuel
+            continue  # already reported by check_visuel
         try:
             chemin = Path(src).expanduser()
             if not chemin.is_absolute():
                 chemin = racine / chemin
             octets = chemin.read_bytes()
         except (OSError, RuntimeError, ValueError) as e:
-            erreurs.append(f"{ou} : image {src!r} illisible ({getattr(e, 'strerror', None) or e})")
+            erreurs.append(f"{ou}: image {src!r} unreadable ({getattr(e, 'strerror', None) or e})")
             continue
         fmt = format_image(octets, chemin.name)
         if not fmt or not all(math.isfinite(c) and 0 < c <= VISUEL_COTE_MAX for c in fmt[1:]):
-            erreurs.append(f"{ou} : image {src!r} : format non reconnu ou fichier abîmé (PNG, JPEG, GIF, WebP, ou SVG avec "
-                           "viewBox ; un HEIC se convertit d'abord, par exemple avec sips -s format jpeg)")
+            erreurs.append(f"{ou}: image {src!r}: format not recognized or file damaged (PNG, JPEG, GIF, WebP, or SVG with "
+                           "a viewBox; convert a HEIC first, for example with sips -s format jpeg)")
             continue
         if len(octets) > IMAGE_OCTETS_MAX:
-            erreurs.append(f"{ou} : image {src!r} trop lourde ({len(octets) / 1048576:.1f} Mo, "
-                           f"{IMAGE_OCTETS_MAX // 1048576} Mo au plus) : réduis-la d'abord")
+            erreurs.append(f"{ou}: image {src!r} too heavy ({len(octets) / 1048576:.1f} MB, "
+                           f"{IMAGE_OCTETS_MAX // 1048576} MB at most): shrink it first")
             continue
         publie = f"images/{hashlib.sha256(octets).hexdigest()[:16]}.{fmt[0]}"
         fichiers[publie] = octets
         reperes.append((im, publie, fmt[1], fmt[2]))
     total = sum(len(o) for o in fichiers.values())
     if total > IMAGES_OCTETS_MAX:
-        erreurs.append(f"images : {total / 1048576:.1f} Mo au total, {IMAGES_OCTETS_MAX // 1048576} Mo au plus par publication")
+        erreurs.append(f"images: {total / 1048576:.1f} MB in total, {IMAGES_OCTETS_MAX // 1048576} MB at most per publish")
     if len(fichiers) > IMAGES_NOMBRE_MAX:
-        erreurs.append(f"images : {len(fichiers)} fichiers, {IMAGES_NOMBRE_MAX} au plus par publication")
+        erreurs.append(f"images: {len(fichiers)} files, {IMAGES_NOMBRE_MAX} at most per publish")
     for im, publie, w, h in reperes:
         im["src"], im["w"], im["h"] = publie, w, h
     return fichiers
 
 
 def check_implique(o, where, errors):
-    """« implique » d'une option : {"poids": "leger" | "moyen" | "lourd", "texte": une phrase concrète}. Écrit depuis le
-    code, seulement quand il y a quelque chose à dire ; jamais de durée ni de chiffre inventé."""
+    """An option's "implique": {"poids": "leger" | "moyen" | "lourd", "texte": one concrete sentence}. Written from the
+    code, only when there is something to say; never a duration or a made-up figure."""
     if "implique" not in o:
         return
     imp = o["implique"]
-    w = f"{where}, option {o.get('k', '?')} : implique"
+    w = f"{where}, option {o.get('k', '?')}: implique"
     if not isinstance(imp, dict) or set(imp) - {"poids", "texte"}:
-        errors.append(f"{w} attendu sous la forme {{\"poids\": \"leger|moyen|lourd\", \"texte\": \"...\"}}")
+        errors.append(f"{w} must look like {{\"poids\": \"leger|moyen|lourd\", \"texte\": \"...\"}}")
         return
     if imp.get("poids") not in POIDS:
-        errors.append(f"{w} : poids {imp.get('poids')!r}, attendu {', '.join(POIDS)}")
+        errors.append(f"{w}: poids {imp.get('poids')!r}, expected one of {', '.join(POIDS)}")
     t = imp.get("texte")
     if not isinstance(t, str) or not t.strip():
-        errors.append(f"{w} : texte non vide attendu (ou retire le champ quand il n'y a rien à dire)")
+        errors.append(f"{w}: texte must be non-empty text (or remove the field when there is nothing to say)")
     elif len(t) > IMPLIQUE_MAX:
-        errors.append(f"{w} : texte trop long ({len(t)} caractères, {IMPLIQUE_MAX} au plus)")
+        errors.append(f"{w}: texte too long ({len(t)} characters, {IMPLIQUE_MAX} at most)")
     elif "\u2014" in t:
-        errors.append(f"{w} : tiret cadratin (U+2014), le remplacer par un tiret simple ou reformuler")
+        errors.append(f"{w}: em dash (U+2014), replace it with a plain hyphen or rephrase")
     elif DUREE.search(t):
-        errors.append(f"{w} : durée chiffrée ({DUREE.search(t).group(0)!r}) : dis ce que le code demande, sans estimer de durée")
+        errors.append(f"{w}: duration in figures ({DUREE.search(t).group(0)!r}): say what the code requires, without estimating a duration")
 
 
 def check_si(q, where, avant, bloquantes, errors):
-    """« si » : {id: clé | [clés]}, chaque id une question précédente de type choix ou multi.
+    """"si" (condition): {id: key | [keys]}, each id being an earlier question of type choix or multi.
 
-    Une bloquante conditionnelle exige des parents bloquants : en mode « Juste les bloquantes », un parent
-    non bloquant est caché, donc jamais répondu, et la bloquante disparaîtrait avec lui comme « sans objet ».
+    A conditional blocking question requires blocking parents: in "Blocking only" mode, a non-blocking
+    parent is hidden, so never answered, and the blocking question would vanish with it as not applicable.
     """
     if "si" not in q:
         return
     si = q["si"]
     if not isinstance(si, dict) or not si:
-        errors.append(f"{where} : si attendu sous la forme {{\"Q2\": \"b\"}} ou {{\"Q2\": [\"b\", \"c\"]}}")
+        errors.append(f"{where}: si must look like {{\"Q2\": \"b\"}} or {{\"Q2\": [\"b\", \"c\"]}}")
         return
     if q.get("cadrage"):
-        errors.append(f"{where} : la question de cadrage ne peut pas être conditionnelle")
+        errors.append(f"{where}: the framing question (cadrage) cannot be conditional")
     for ref, want in si.items():
         if ref not in avant:
-            errors.append(f"{where} : si vise {ref!r}, qui n'est pas une question choix ou multi précédente")
+            errors.append(f"{where}: si points to {ref!r}, which is not an earlier choix or multi question")
             continue
         ks = want if isinstance(want, list) else [want]
         if not ks or any(not isinstance(k, str) for k in ks):
-            errors.append(f"{where} : si[{ref!r}] attend une clé ou une liste de clés")
+            errors.append(f"{where}: si[{ref!r}] must be a key or a list of keys")
             continue
         inconnues = [k for k in ks if k not in avant[ref][1]]
         if inconnues:
-            errors.append(f"{where} : si[{ref!r}] : clé(s) inconnue(s) {', '.join(inconnues)}")
+            errors.append(f"{where}: si[{ref!r}]: unknown key(s) {', '.join(inconnues)}")
         if q.get("bloquant") is True and ref not in bloquantes:
-            errors.append(f"{where} : bloquante, mais dépend de {ref}, qui ne l'est pas ; marque {ref} \"bloquant\": true "
-                          "(sinon le mode « Juste les bloquantes » la cache avec son parent) ou retire bloquant ici")
+            errors.append(f"{where}: blocking, but depends on {ref}, which is not; set \"bloquant\": true on {ref} "
+                          "(otherwise \"Blocking only\" mode hides it along with its parent) or remove bloquant here")
 
 
 def check_prediction(q, where, kind, keys, errors):
-    """« prediction » : une clé (choix) ou une liste de clés distinctes (multi), jamais toi."""
+    """"prediction": one key (choix) or a list of distinct keys (multi), never toi."""
     if "prediction" not in q:
         return
     p = q["prediction"]
     if kind == "choix":
         if not isinstance(p, str) or p not in keys:
-            errors.append(f"{where} : prediction doit être une clé d'option existante (pas toi)")
+            errors.append(f"{where}: prediction must be an existing option key (not toi)")
     elif (not isinstance(p, list) or not p or any(not isinstance(k, str) or k not in keys for k in p)
           or len(set(p)) != len(p)):
-        errors.append(f"{where} : prediction d'un multi : liste de clés existantes, sans doublon")
+        errors.append(f"{where}: prediction of a multi: must be a list of existing keys, without duplicates")
 
 
 def check(data):
     errors = []
     if "langue" in data and data["langue"] not in langues_livrees():
-        errors.append(f"langue : {' ou '.join(repr(x) for x in langues_livrees())} attendu (langue de l'interface du quiz, "
-                      f"{LANGUE_DEF!r} sans le champ), pas {data['langue']!r}")
+        errors.append(f"langue: must be {' or '.join(repr(x) for x in langues_livrees())} (language of the quiz interface, "
+                      f"{LANGUE_DEF!r} without the field), not {data['langue']!r}")
     for key in ("nom", "titre", "questions"):
         if not data.get(key):
-            errors.append(f"champ manquant : {key}")
+            errors.append(f"missing field: {key}")
     for key in ("nom", "titre", "eyebrow", "intro"):
         if key in data and not isinstance(data[key], str):
-            errors.append(f"{key} : texte attendu")
+            errors.append(f"{key}: must be text")
     if "equipe" in data and not isinstance(data["equipe"], bool):
-        errors.append("equipe : true (quiz à plusieurs) ou false ; sans le champ, le quiz est solo")
+        errors.append("equipe: must be true (quiz with others) or false; without the field, the quiz is solo")
     if "theme" in data and not (isinstance(data["theme"], str) and data["theme"].strip()):
-        errors.append("theme : nom d'un thème livré ou chemin vers un fichier de thème attendu")
+        errors.append("theme: must be the name of a built-in theme or the path to a theme file")
     seul = data.get("seul")
     if seul is not None and not (isinstance(seul, list) and all(isinstance(t, str) and t for t in seul)):
-        errors.append("seul : liste de phrases attendue")
+        errors.append("seul: must be a list of sentences")
     if "questions" in data and not isinstance(data["questions"], list):
-        errors.append("questions : liste attendue")
+        errors.append("questions: must be a list")
         data["questions"] = []
     tour = data.setdefault("tour", "t1")
     if not isinstance(tour, str) or not SEGMENT.match(tour) or tour in (".", ".."):
-        errors.append(f"tour invalide : {tour!r} (lettres, chiffres, _ - . ~ : @ +)")
+        errors.append(f"invalid tour: {tour!r} (letters, digits, _ - . ~ : @ +)")
 
     ctx = data.get("contexte")
     if ctx is not None:
         if not isinstance(ctx, str) or not ctx.strip():
-            errors.append("contexte : texte non vide attendu (le contexte de fond que Creuse transmet à Claude), ou retire le champ")
+            errors.append("contexte: must be non-empty text (the background that \"Dig in\" passes to Claude), or remove the field")
         elif len(ctx) > CONTEXTE_MAX:
-            errors.append(f"contexte trop long ({len(ctx)} caractères, {CONTEXTE_MAX} au plus) : garde l'essentiel")
+            errors.append(f"contexte too long ({len(ctx)} characters, {CONTEXTE_MAX} at most): keep the essentials")
 
     seen = set()
-    avant = {}  # id -> (type, clés possibles) des questions déjà vues, pour « si »
-    bloquantes = set()  # ids des questions bloquantes déjà vues
+    avant = {}  # id -> (type, possible keys) of the questions already seen, for "si"
+    bloquantes = set()  # ids of the blocking questions already seen
     for i, q in enumerate(data.get("questions") or [], 1):
         if not isinstance(q, dict):
-            errors.append(f"question {i} : objet attendu")
+            errors.append(f"question {i}: must be an object")
             continue
-        where = f"question {i} ({q.get('id', 'sans id')})"
+        where = f"question {i} ({q.get('id', 'no id')})"
         qid = q.get("id")
         if not isinstance(qid, str) or not SEGMENT.match(qid):
-            errors.append(f"{where} : id manquant ou invalide")
+            errors.append(f"{where}: id missing or invalid")
         elif qid in seen:
-            errors.append(f"{where} : id en double")
+            errors.append(f"{where}: duplicate id")
         seen.add(qid)
         kind = q.setdefault("type", "choix")
         if kind not in TYPES:
-            errors.append(f"{where} : type {kind!r}, attendu {', '.join(TYPES)}")
+            errors.append(f"{where}: type {kind!r}, expected one of {', '.join(TYPES)}")
         if not q.get("titre"):
-            errors.append(f"{where} : titre manquant")
+            errors.append(f"{where}: titre missing")
         if "bloquant" in q and not isinstance(q["bloquant"], bool):
-            errors.append(f"{where} : bloquant vaut true ou false")
+            errors.append(f"{where}: bloquant must be true or false")
         if "fond" in q:
-            # Contexte détaillé pour Creuse : seul Claude (côté page) le lit, la question ne l'affiche pas.
+            # Detailed background for "Dig in": only Claude (on the page side) reads it, the question does not show it.
             fond = q["fond"]
             if not isinstance(fond, str) or not fond.strip():
-                errors.append(f"{where} : fond attendu sous forme de texte non vide (ou retire le champ)")
+                errors.append(f"{where}: fond must be non-empty text (or remove the field)")
             elif len(fond) > FOND_MAX:
-                errors.append(f"{where} : fond trop long ({len(fond)} caractères, {FOND_MAX} au plus)")
+                errors.append(f"{where}: fond too long ({len(fond)} characters, {FOND_MAX} at most)")
             elif q.get("cadrage"):
-                errors.append(f"{where} : pas de fond sur le cadrage (Creuse n'y est pas proposé)")
+                errors.append(f"{where}: no fond on the framing question (cadrage): \"Dig in\" is not offered there")
         if "image" in q:
-            errors.append(f"{where} : image s'appelle maintenant visuel : {{\"src\": \"capture.png\", \"alt\": \"ce qu'on y voit\"}}")
+            errors.append(f"{where}: image is now called visuel: {{\"src\": \"capture.png\", \"alt\": \"what it shows\"}}")
         if "visuel" in q:
             vs = q["visuel"] if isinstance(q["visuel"], list) else [q["visuel"]]
             if not vs or len(vs) > VISUELS_PAR_QUESTION:
-                errors.append(f"{where} : visuel : un seul, ou une liste de 1 à {VISUELS_PAR_QUESTION}")
+                errors.append(f"{where}: visuel: must be a single one, or a list of 1 to {VISUELS_PAR_QUESTION}")
             for v in vs:
                 check_visuel(v, where, errors)
         check_si(q, where, avant, bloquantes, errors)
-        # « implique » vit sur une option de choix ou de multi : ni sur la question, ni sur une question texte ou de cadrage.
+        # "implique" lives on an option of a choix or multi: not on the question, nor on a texte or framing question.
         if "implique" in q:
-            errors.append(f"{where} : implique se met sur une option (choix ou multi), pas sur la question")
+            errors.append(f"{where}: implique goes on an option (choix or multi), not on the question")
         if (q.get("cadrage") or kind == "texte") and isinstance(q.get("options"), list) and any(
                 isinstance(o, dict) and "implique" in o for o in q["options"]):
-            errors.append(f"{where} : pas d'implique sur une question {'de cadrage' if q.get('cadrage') else 'texte'}")
+            errors.append(f"{where}: no implique on a {'framing (cadrage)' if q.get('cadrage') else 'texte'} question")
         if (q.get("cadrage") or kind == "texte") and isinstance(q.get("options"), list) and any(
                 isinstance(o, dict) and "visuel" in o for o in q["options"]):
-            errors.append(f"{where} : pas de visuel d'option sur une question {'de cadrage' if q.get('cadrage') else 'texte'} "
-                          "(mets-le sur la question)")
+            errors.append(f"{where}: no option visuel on a {'framing (cadrage)' if q.get('cadrage') else 'texte'} question "
+                          "(put it on the question)")
         if q.get("bloquant") is True and isinstance(qid, str):
             bloquantes.add(qid)
         if q.get("cadrage"):
-            # Les trois options du cadrage sont fixes, ajoutées par la page.
+            # The three options of the framing question are fixed, added by the page.
             if i != 1:
-                errors.append(f"{where} : la question de cadrage doit être la première")
+                errors.append(f"{where}: the framing question (cadrage) must be the first one")
             if kind != "choix" or q.get("options"):
-                errors.append(f"{where} : une question de cadrage n'a ni type ni options (la page les ajoute)")
+                errors.append(f"{where}: a framing question (cadrage) has no type or options (the page adds them)")
             if not q.get("contexte"):
-                errors.append(f"{where} : cadrage sans contexte (ce que tu as compris, en deux ou trois phrases)")
+                errors.append(f"{where}: cadrage without contexte (what you understood, in two or three sentences)")
             if "prediction" in q:
-                errors.append(f"{where} : pas de prédiction sur la question de cadrage")
+                errors.append(f"{where}: no prediction on the framing question (cadrage)")
             if isinstance(qid, str):
                 avant[qid] = ("choix", {"a", "b"})
-                bloquantes.add(qid)  # toujours visible, même en mode « Juste les bloquantes »
+                bloquantes.add(qid)  # always visible, even in "Blocking only" mode
             continue
         if kind in ("choix", "multi"):
             opts = q.get("options") or []
             if not isinstance(opts, list):
-                errors.append(f"{where} : options attendues sous forme de liste [{{\"k\": \"a\", \"texte\": ...}}]")
+                errors.append(f"{where}: options must be a list [{{\"k\": \"a\", \"texte\": ...}}]")
                 opts = []
             elif not 2 <= len(opts) <= 8:
-                errors.append(f"{where} : 2 à 8 options (« À toi de voir » est ajouté tout seul)")
+                errors.append(f"{where}: must have 2 to 8 options (\"Your call\" is added automatically)")
             for j, o in enumerate(opts, 1):
                 if not isinstance(o, dict):
-                    errors.append(f"{where} : option {j} : objet {{\"k\": \"a\", \"texte\": ...}} attendu")
+                    errors.append(f"{where}: option {j}: must be an object {{\"k\": \"a\", \"texte\": ...}}")
                 else:
                     check_implique(o, where, errors)
                     if "visuel" in o:
                         if isinstance(o["visuel"], list):
-                            errors.append(f"{where}, option {o.get('k', '?')} : un seul visuel par option")
+                            errors.append(f"{where}, option {o.get('k', '?')}: only one visuel per option")
                         else:
                             check_visuel(o["visuel"], f"{where}, option {o.get('k', '?')}", errors)
             opts = [o for o in opts if isinstance(o, dict)]
             keys = [o.get("k") for o in opts]
             if len(set(keys)) != len(keys) or any(not isinstance(k, str) or not k or k == "toi" for k in keys):
-                errors.append(f"{where} : clés d'option manquantes, en double ou réservées (toi)")
+                errors.append(f"{where}: option keys (k) missing, duplicated or reserved (toi)")
             elif keys != list("abcdefgh"[:len(keys)]):
-                errors.append(f"{where} : clés d'option a, b, c... dans l'ordre (la page affiche et lit ces lettres)")
+                errors.append(f"{where}: option keys (k) must be a, b, c... in order (the page shows and reads these letters)")
             if any(not o.get("texte") for o in opts):
-                errors.append(f"{where} : une option n'a pas de texte")
+                errors.append(f"{where}: an option has no texte")
             if kind == "choix" and sum(bool(o.get("reco")) for o in opts) > 1:
-                errors.append(f"{where} : une seule reco pour un choix simple")
+                errors.append(f"{where}: only one reco in a single choice (choix)")
             valides = {k for k in keys if isinstance(k, str)}
             check_prediction(q, where, kind, valides, errors)
             if kind == "choix" and q.get("delegable") is not False:
@@ -531,54 +531,54 @@ def check(data):
             if isinstance(qid, str):
                 avant[qid] = (kind, valides)
         elif "prediction" in q:
-            errors.append(f"{where} : pas de prédiction sur une question texte")
+            errors.append(f"{where}: no prediction on a texte question")
 
     msgs = data.get("messages") or []
     if not isinstance(msgs, list):
-        errors.append("messages : une liste attendue")
+        errors.append("messages: must be a list")
         msgs = []
     seen_m = set()
     for i, m in enumerate(msgs, 1):
         if not isinstance(m, dict):
-            errors.append(f"message {i} : objet {{\"id\", \"pour\", \"texte\", \"format\"}} attendu")
+            errors.append(f"message {i}: must be an object {{\"id\", \"pour\", \"texte\", \"format\"}}")
             continue
-        where = f"message {i} ({m.get('id', 'sans id')})"
+        where = f"message {i} ({m.get('id', 'no id')})"
         mid = m.get("id")
         if not isinstance(mid, str) or not SEGMENT.match(mid):
-            errors.append(f"{where} : id manquant ou invalide")
+            errors.append(f"{where}: id missing or invalid")
         elif mid in seen_m:
-            errors.append(f"{where} : id en double")
+            errors.append(f"{where}: duplicate id")
         seen_m.add(mid)
         if not m.get("pour"):
-            errors.append(f"{where} : destinataire (pour) manquant")
+            errors.append(f"{where}: recipient (pour) missing")
         if not m.get("texte"):
-            errors.append(f"{where} : texte manquant")
+            errors.append(f"{where}: texte missing")
         fmt = m.setdefault("format", "texte")
         if fmt not in FORMATS:
-            errors.append(f"{where} : format {fmt!r}, attendu {', '.join(FORMATS)}")
+            errors.append(f"{where}: format {fmt!r}, expected one of {', '.join(FORMATS)}")
         lien = m.get("lien")
         if lien is not None and not (isinstance(lien, str) and re.match(r"^https?://", lien)):
-            errors.append(f"{where} : lien http(s) attendu")
+            errors.append(f"{where}: lien must be an http(s) link")
 
     rec = data.get("recadre")
     if rec is not None and not (isinstance(rec, dict) and isinstance(rec.get("le"), str) and rec["le"]
                                 and isinstance(rec.get("resume"), str) and rec["resume"]):
-        errors.append("recadre : {\"le\": <le de la demande, recopié tel quel>, \"resume\": <une ou deux phrases>} attendu")
+        errors.append("recadre: must be {\"le\": <le from the request, copied as is>, \"resume\": <one or two sentences>}")
 
-    # Tour suivant après « Approfondir » : d'où l'on vient, en une ligne.
+    # Next round after "Go deeper": where it comes from, in one line.
     prec = data.get("precedent")
     if prec is not None:
         if not (isinstance(prec, dict) and isinstance(prec.get("tour"), str) and SEGMENT.match(prec["tour"])
                 and isinstance(prec.get("resume"), str) and prec["resume"].strip()):
-            errors.append("precedent : {\"tour\": \"t1\", \"resume\": <ce que le tour précédent a réglé, une phrase>} attendu")
+            errors.append("precedent: must be {\"tour\": \"t1\", \"resume\": <what the previous round settled, one sentence>}")
         elif prec["tour"] == tour:
-            errors.append(f"precedent : le tour précédent ({prec['tour']}) doit différer du tour publié ; change \"tour\" (t2, t3...)")
+            errors.append(f"precedent: the previous round ({prec['tour']}) must differ from the published one; change \"tour\" (t2, t3...)")
     return errors
 
 
-# ---------- Langues ----------
+# ---------- Languages ----------
 
-LANGUES = Path(__file__).resolve().parent / "langues"
+LANGUES = Path(__file__).resolve().parent / "languages"
 LANGUE_DEF = "fr"
 MARQUEUR = re.compile(r"\{\{([a-z0-9_]+)\}\}")
 
@@ -588,49 +588,49 @@ def langues_livrees():
 
 
 def charger_langue(code):
-    """Textes d'une langue : page (marqueurs du gabarit), build (ce que build.py écrit), themes (descriptions de l'aperçu).
-    Chaque langue a exactement les clés de la langue par défaut : une clé oubliée casserait la page sans le dire."""
+    """Texts of a language: page (template markers), build (what build.py writes), themes (descriptions in the preview).
+    Every language has exactly the keys of the default one: a forgotten key would break the page silently."""
     def lire(c):
         try:
             return json.loads((LANGUES / f"{c}.json").read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as e:
-            sys.exit(f"quizz : langues/{c}.json illisible ({e})")
+            sys.exit(f"quizz: languages/{c}.json unreadable ({e})")
     t = lire(code)
     if code != LANGUE_DEF:
         ref = lire(LANGUE_DEF)
         for part in ("page", "build"):
             manque, trop = set(ref[part]) - set(t.get(part, {})), set(t.get(part, {})) - set(ref[part])
             if manque or trop:
-                sys.exit(f"quizz : langues/{code}.json, {part} : "
-                         + "; ".join(x for x in (f"clés manquantes {', '.join(sorted(manque))}" if manque else "",
-                                                 f"clés en trop {', '.join(sorted(trop))}" if trop else "") if x))
+                sys.exit(f"quizz: languages/{code}.json, {part}: "
+                         + "; ".join(x for x in (f"missing keys {', '.join(sorted(manque))}" if manque else "",
+                                                 f"extra keys {', '.join(sorted(trop))}" if trop else "") if x))
     return t
 
 
 def remplir_textes(texte, t):
-    """Pose les textes de la langue à la place des marqueurs {{clé}} (page et build réunis)."""
+    """Puts the language's texts in place of the {{key}} markers (page and build merged)."""
     textes = dict(t["page"], **t["build"])
 
     def un(m):
         if m.group(1) not in textes:
-            sys.exit(f"quizz : marqueur {{{{{m.group(1)}}}}} du gabarit absent de langues/*.json")
+            sys.exit(f"quizz: template marker {{{{{m.group(1)}}}}} missing from languages/*.json")
         return textes[m.group(1)]
     return MARQUEUR.sub(un, texte)
 
 
-# ---------- Thèmes ----------
+# ---------- Themes ----------
 
 ICI = Path(__file__).resolve().parent
 THEMES = ICI / "themes"
-THEME_DEF = "bubble"  # sans choix, ou quand le thème perso est illisible
-BASE_DEF = "ardoise"  # base d'un thème qui n'en nomme pas : sans matière, elle ne pose rien que le thème n'ait demandé
-ALIAS = {"homie": "bubble"}  # anciens noms de thèmes livrés, acceptés partout où un nom l'est
+THEME_DEF = "bubble"  # when nothing is chosen, or when the personal theme is unreadable
+BASE_DEF = "ardoise"  # base of a theme that names none: without a material, it adds nothing the theme did not ask for
+ALIAS = {"homie": "bubble"}  # former names of built-in themes, accepted wherever a name is
 THEME_PERSO = Path("~/.claude/quizz-theme.json").expanduser()
-# Posé après la première astuce sur les thèmes : elle ne revient plus.
+# Created after the first tip about themes: it never comes back.
 ASTUCE_THEME = Path("~/.claude/.quizz-astuce-theme").expanduser()
 MODES = ("sombre", "clair")
 
-# Rôle du thème -> variable CSS du gabarit, dans l'ordre où le gabarit les déclarait.
+# Theme role -> template CSS variable, in the order the template used to declare them.
 ROLES = {
     "fond": "--bg", "surface": "--surface", "surface-2": "--surface-2", "champ": "--field", "ligne": "--line",
     "controle": "--control", "texte": "--text", "texte-2": "--text-2", "discret": "--muted",
@@ -639,14 +639,14 @@ ROLES = {
     "sur-accent": "--on-ink", "focus": "--focus", "voile": "--voile", "sur-encre": "--on-state",
 }
 ENCRES = ("reco", "ecart", "toi", "fait")
-# Encres d'état par défaut, selon que le fond est sombre ou clair.
+# Default state inks, depending on whether the background is dark or light.
 ENCRES_DEF = {
     "sombre": {"reco": "#FFC940", "ecart": "#FF5A88", "toi": "#C9B8F6", "fait": "#8EC7FF"},
     "clair": {"reco": "#946200", "ecart": "#c42a5c", "toi": "#6a4cc4", "fait": "#1f68b8"},
 }
 VOILE_ALPHA = {"sombre": ".8", "clair": ".45"}
 
-POLICES = {  # rôle -> (variable CSS, graisses chargées par défaut, pile de secours)
+POLICES = {  # role -> (CSS variable, weights loaded by default, fallback stack)
     "tampons": ("--display", [400], ["Anton", "Bebas Neue", "Oswald", "Impact", "Arial Narrow", "sans-serif"]),
     "titres": ("--title", [400, 500, 600, 700], ["Helvetica Neue", "Arial", "system-ui", "sans-serif"]),
     "texte": ("--sans", [400, 500, 600, 700],
@@ -655,15 +655,15 @@ POLICES = {  # rôle -> (variable CSS, graisses chargées par défaut, pile de s
 }
 GENERIQUES = {"sans-serif", "serif", "monospace", "system-ui", "ui-sans-serif", "ui-monospace", "ui-serif",
               "-apple-system", "Impact", "Arial", "Menlo", "Consolas", "Roboto"}
-FAMILLE = re.compile(r"^(?=.{1,60}$)[A-Za-z0-9]+(?: [A-Za-z0-9]+)*$")  # mots séparés d'un seul espace
+FAMILLE = re.compile(r"^(?=.{1,60}$)[A-Za-z0-9]+(?: [A-Za-z0-9]+)*$")  # words separated by a single space
 DENSITES = {"aere": "1.2", "aéré": "1.2", "normal": "1", "compact": ".85"}
 CHAMPS = {"nom", "description", "base", "prefere", "sombre", "clair", "polices", "arrondi", "densite", "matiere"}
 HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 HEXA = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
 
-# Matière (facultative) : ciel, verre, bord, ombres, formes et orbe, posés par le gabarit derrière data-matiere. Sans
-# champ « matiere », rien de tout ça n'est écrit dans la page : les thèmes qui n'en ont pas rendent comme avant.
-# Rôles de couleur propres à la matière, dans les modes : variable CSS, et si la valeur peut être translucide (#rrggbbaa).
+# Material (matiere, optional): sky, glass, border, shadows, shapes and orb, set by the template behind data-matiere.
+# Without a "matiere" field, none of this is written to the page: themes without one render as before.
+# Color roles specific to the material, in the modes: CSS variable, and whether the value can be translucent (#rrggbbaa).
 ROLES_MATIERE = {
     "teinte": ("--teinte", False), "sur-teinte": ("--sur-teinte", False),
     "verre": ("--verre", True), "verre-fort": ("--verre-fort", True),
@@ -674,7 +674,7 @@ CHAMPS_MATIERE = {"ciel", "flou", "saturation", "bord", "formes", "orbe", "arron
 ARRONDIS = {"panneau": 30, "carte": 22, "champ": 16, "bouton": 999}
 MATIERE_DEF = {"ciel": {"clair": 55, "sombre": 34}, "flou": 16, "saturation": 140, "bord": 2, "formes": False,
                "orbe": False, "arrondis": dict(ARRONDIS)}
-OMBRES = {"clair": (.07, .10, .16), "sombre": (.22, .30, .42)}  # repos, verre, surimpression
+OMBRES = {"clair": (.07, .10, .16), "sombre": (.22, .30, .42)}  # resting, glass, overlay
 
 
 def rgb(c):
@@ -685,7 +685,7 @@ def rgb(c):
 
 
 def alpha(c):
-    """Opacité d'une couleur #rrggbbaa (1 pour #rgb et #rrggbb)."""
+    """Opacity of a #rrggbbaa color (1 for #rgb and #rrggbb)."""
     c = c.lstrip("#")
     return int(c[6:8], 16) / 255 if len(c) == 8 else 1.0
 
@@ -695,7 +695,7 @@ def avec_alpha(c, a):
 
 
 def sur(dessus, dessous):
-    """Couleur vue d'un calque translucide (#rrggbbaa) posé sur un fond opaque."""
+    """Color seen when a translucent layer (#rrggbbaa) sits on an opaque background."""
     return mix(dessous, hexa(rgb(dessus)), alpha(dessus))
 
 
@@ -716,7 +716,7 @@ def contraste(a, b):
 
 
 def mix(a, b, t):
-    """a vers b, de t (0 : a, 1 : b), en sRGB."""
+    """From a to b, by t (0: a, 1: b), in sRGB."""
     return hexa(tuple(x + (y - x) * t for x, y in zip(rgb(a), rgb(b))))
 
 
@@ -725,13 +725,13 @@ def classe(fond):
 
 
 def tenue(c, contraintes):
-    """Pire rapport contraste / minimum de c sur ses contraintes [(couleur, mini)] : 1 ou plus, tout est tenu."""
+    """Worst contrast / minimum ratio of c over its constraints [(color, min)]: 1 or more, everything holds."""
     return min(contraste(c, f) / m for f, m in contraintes)
 
 
 def corriger(c, contraintes):
-    """Déplace la luminosité de c (teinte et saturation gardées) juste assez pour tenir chaque contrainte
-    [(couleur, mini)]. Si aucun sens n'y arrive (couleurs claires et sombres mêlées), garde le meilleur compromis."""
+    """Moves the lightness of c (hue and saturation kept) just enough to meet every constraint
+    [(color, min)]. If neither direction gets there (light and dark colors mixed), keeps the best compromise."""
     if tenue(c, contraintes) >= 1:
         return c
     h, l, s = colorsys.rgb_to_hls(*rgb(c))
@@ -753,7 +753,7 @@ def corriger(c, contraintes):
 
 
 def derive(role, p, cl):
-    """Valeur d'un rôle absent, tirée des rôles déjà connus du mode (cl : classe du fond)."""
+    """Value of a missing role, drawn from the mode's roles already known (cl: class of the background)."""
     f, t, a = p["fond"], p.get("texte"), p.get("accent")
     sombre = cl == "sombre"
     if role == "texte":
@@ -765,11 +765,11 @@ def derive(role, p, cl):
     if role == "champ":
         return mix(f, "#000000", .25) if sombre else mix(f, "#ffffff", .8)
     if role == "ligne":
-        return corriger(mix(f, t, .12) if sombre else mix(f, t, .14), [(f, 1.25)])  # un filet qui se voit
+        return corriger(mix(f, t, .12) if sombre else mix(f, t, .14), [(f, 1.25)])  # a rule line that can be seen
     if role == "controle":
         return mix(f, t, .42) if sombre else mix(f, t, .48)
-    # Texte secondaire et discret : un mélange, puis assez de contraste pour du petit texte, sous celui du texte
-    # pour garder la hiérarchie (texte-2 vers 80 % du contraste du texte, discret au plancher de 4.5).
+    # Secondary and muted text: a mix, then enough contrast for small text, below that of the main text
+    # to keep the hierarchy (texte-2 around 80% of the text's contrast, discret at the 4.5 floor).
     fonds = [f, p["surface"], p["surface-2"]]
     if role == "texte-2":
         cible = max(4.5, min(6, .8 * min(contraste(t, x) for x in fonds)))
@@ -796,7 +796,7 @@ def derive(role, p, cl):
     raise KeyError(role)
 
 
-# D'où vient chaque rôle dérivé : si l'une de ses sources a changé par rapport à la base, il est recalculé.
+# Where each derived role comes from: if one of its sources changed from the base, it is recomputed.
 SOURCES = {
     "fond": (), "texte": (), "accent": (), "surface": ("fond", "texte"), "surface-2": ("fond", "texte"),
     "champ": ("fond",), "ligne": ("fond", "texte"), "controle": ("fond", "texte"), "texte-2": ("fond", "texte"),
@@ -807,15 +807,15 @@ SOURCES = {
 
 
 def resoudre_mode(donne, base, defaut_fond, nom, mode, notes):
-    """Palette complète d'un mode : ce que le thème donne, le reste de la base (même mode, même luminosité de fond)
-    sauf ce qui dépend d'un rôle changé, recalculé alors par mélange. Le texte et l'accent, d'où presque tout se
-    dérive, sont rendus lisibles sur le fond avant la dérivation : les rôles tirés d'eux partent des valeurs corrigées."""
+    """Full palette of a mode: what the theme gives, the rest from the base (same mode, same background lightness)
+    except what depends on a changed role, which is then recomputed by mixing. The text and the accent, from which almost
+    everything derives, are made readable on the background before deriving: roles drawn from them use corrected values."""
     p = {"fond": donne.get("fond") or (base or {}).get("fond") or defaut_fond}
     cl = classe(p["fond"])
     if base and classe(base["fond"]) != cl:
-        base = None  # le fond change de luminosité : rien de la base ne tient, tout se dérive
+        base = None  # the background changes lightness: nothing from the base holds, everything is derived
     change = {r for r in donne if not base or donne[r].lower() != base[r].lower()}
-    # Un texte corrigé tout juste à 4.5 ne laisserait aucune place au texte secondaire dérivé de lui : 7 dans ce cas.
+    # A text corrected to barely 4.5 would leave no room for the secondary text derived from it: 7 in that case.
     sources = {"texte": 4.5 if "texte-2" in donne else 7, "accent": 4.5}
     for role in SOURCES:
         if role in donne:
@@ -835,8 +835,8 @@ def resoudre_mode(donne, base, defaut_fond, nom, mode, notes):
     return p
 
 
-# Exigences de lisibilité, appliquées dans l'ordre (une couleur corrigée sert aux suivantes). Ce qui sert à du petit
-# texte (texte, texte-2, discret, accent du surtitre et des liens) tient 4.5 ; bordures et commandes, 3.
+# Readability requirements, applied in order (a corrected color is used for the next ones). What is used for small
+# text (texte, texte-2, discret, accent of the eyebrow and links) holds 4.5; borders and controls, 3.
 EXIGENCES = [
     ("texte", ("fond", "surface", "surface-2"), 4.5),
     ("texte-2", ("fond", "surface", "surface-2"), 4.5),
@@ -847,36 +847,36 @@ EXIGENCES = [
     ("sur-accent", ("accent",), 4.5),
     ("accent-hi", ("sur-accent",), 4.5),
 ]
-NOMS_FOND = {"fond": "le fond", "surface": "la surface", "surface-2": "la surface 2"}
-PROCHES = {"accent": "de l'accent", "sur-accent": "du texte des boutons (sur-accent)",
-           "sur-encre": "des lettres posées sur les encres (sur-encre)", "texte-2": "du texte secondaire",
-           "reco": "de l'encre reco", "ecart": "de l'encre écart", "toi": "de l'encre toi", "fait": "de l'encre fait"}
+NOMS_FOND = {"fond": "the background", "surface": "the surface", "surface-2": "surface 2"}
+PROCHES = {"accent": "the accent", "sur-accent": "the button text (sur-accent)",
+           "sur-encre": "the letters set on the inks (sur-encre)", "texte-2": "the secondary text",
+           "reco": "the reco ink", "ecart": "the ecart ink", "toi": "the toi ink", "fait": "the fait ink"}
 
 
-def noter(notes, nom, mode, p, role, avant, apres, contraintes, verbe="corrigé en", apres_p=None):
-    """Une ligne par correction ; contraintes : [(rôle de p, mini)], la pire d'avant donne la raison. apres_p : la
-    palette où juger la nouvelle valeur, quand ses voisines ont bougé avec elle."""
+def noter(notes, nom, mode, p, role, avant, apres, contraintes, verbe="corrected to", apres_p=None):
+    """One line per correction; contraintes: [(role of p, min)], the worst one before gives the reason. apres_p: the
+    palette in which to judge the new value, when its neighbors moved with it."""
     def rapport(c, x, q=p):
         return contraste(x, q[c[0]]) / c[1]
     pire = min(contraintes, key=lambda c: rapport(c, avant))[0]
     if pire in PROCHES:
-        quoi = f"trop proche {PROCHES[pire]}"
+        quoi = f"too close to {PROCHES[pire]}"
     else:
-        quoi = ("trop pâle sur " if classe(p[pire]) == "clair" else "trop sombre sur ") + NOMS_FOND.get(pire, pire)
-    note = f"thème {nom}, mode {mode} : {role} {avant} {quoi}, {verbe} {apres}"
+        quoi = ("too pale on " if classe(p[pire]) == "clair" else "too dark on ") + NOMS_FOND.get(pire, pire)
+    note = f"theme {nom}, mode {mode}: {role} {avant} {quoi}, {verbe} {apres}"
     q = apres_p or p
     f, m = min(contraintes, key=lambda c: rapport(c, apres, q))
     if contraste(apres, q[f]) < m:
-        note += f" (meilleur possible, contraste {contraste(apres, q[f]):.1f} sur {m})"
+        note += f" (best possible, contrast {contraste(apres, q[f]):.1f}, target {m})"
     notes.append(note)
 
 
 def encres_lisibles(p, nom, mode, notes, q=None, extra=()):
-    """Encres d'état et sur-encre, les lettres posées sur elles (touches cochées, pastilles, compteurs du bilan).
-    Chaque encre tient 4.5 sur le fond et les surfaces (tampons, tags en petit texte, rail) et 4.5 face à sur-encre ;
-    sur-encre tient aussi 4.5 face à texte-2 (le compteur « Vide » du bilan). La sur-encre du thème est gardée si
-    les encres peuvent s'écarter d'elle ; sinon le bord (fond, texte, noir, blanc) qui tient en touchant le moins
-    d'encres ; sinon le meilleur compromis. q, extra : avec une matière, les fonds nommés (verre, remplissage) en plus."""
+    """State inks and sur-encre, the letters set on them (checked keys, badges, counters of the summary).
+    Each ink holds 4.5 on the background and surfaces (stamps, small text tags, rail) and 4.5 against sur-encre;
+    sur-encre also holds 4.5 against texte-2 (the summary's "empty" counter). The theme's sur-encre is kept if
+    the inks can move away from it; otherwise the end (background, text, black, white) that holds while touching the
+    fewest inks; otherwise the best compromise. q, extra: with a material, the named backgrounds (glass, fill) as well."""
     q = q or p
 
     def contraintes(s):
@@ -895,7 +895,7 @@ def encres_lisibles(p, nom, mode, notes, q=None, extra=()):
     s, _, _, enc = next((e for e in essais if e[1] >= 1), max(essais, key=lambda e: e[1]))
     if s != orig:
         noter(notes, nom, mode, p, "sur-encre", orig, s, [("texte-2", 4.5)] + [(e, 4.5) for e in ENCRES],
-              verbe="remplacé par", apres_p=dict(p, **enc))
+              verbe="replaced by", apres_p=dict(p, **enc))
     p["sur-encre"] = q["sur-encre"] = s
     for e in ENCRES:
         if enc[e] != p[e]:
@@ -905,15 +905,15 @@ def encres_lisibles(p, nom, mode, notes, q=None, extra=()):
 
 
 def lisible(p, nom, mode, notes, mat=None):
-    """Avec une matière, le texte se lit aussi sur ce qui est derrière lui. Le gabarit pose tout sur du verre (rail,
-    en-tête, questions, bilan) sauf les titres de groupe, en texte : lui seul se juge aussi sur le ciel et les formes
-    nus ; tous se jugent sur le verre et le remplissage posés sur eux, et le texte sur les teintes douces (puces)."""
+    """With a material, text is also read on what is behind it. The template sets everything on glass (rail,
+    header, questions, summary) except group titles, in texte: only that one is also judged on the bare sky and
+    shapes; all are judged on the glass and the fill laid over them, and the text on the soft tints (chips)."""
     q, ex, panneaux = p, {}, []
     if mat:
         d = derives_matiere(p, mat)
         dessous, pan = fonds_matiere(p, mat, d)
-        douces = {"la teinte douce": d["teinte-douce"], "la teinte moyenne": d["teinte-moyenne"]}
-        douces.update({f"l'encre {e} douce": d[f"{e}-doux"] for e in ENCRES})
+        douces = {"the soft tint": d["teinte-douce"], "the medium tint": d["teinte-moyenne"]}
+        douces.update({f"the soft {e} ink": d[f"{e}-doux"] for e in ENCRES})
         q = dict(p, **dessous, **pan, **douces)
         panneaux = list(pan)
         ex = {"texte": list(dessous) + panneaux + list(douces), "texte-2": panneaux, "discret": panneaux,
@@ -935,10 +935,10 @@ def lisible(p, nom, mode, notes, mat=None):
     return p
 
 
-# ---------- Matière ----------
+# ---------- Material ----------
 
 def lire_matiere(t, b):
-    """Matière du thème : celle de la base, retouchée champ par champ ; "matiere": null la retire."""
+    """The theme's material: the base's, adjusted field by field; "matiere": null removes it."""
     if "matiere" in t and t["matiere"] is None:
         return None
     m = t.get("matiere")
@@ -961,43 +961,43 @@ def verifier_matiere(m):
     if m is None:
         return []
     if not isinstance(m, dict):
-        return ["matiere : objet {\"ciel\": 55, \"flou\": 16, ...} attendu, ou null pour retirer celle de la base"]
+        return ["matiere: must be an object {\"ciel\": 55, \"flou\": 16, ...}, or null to remove the base's"]
     err = []
 
     def nombre(v, lo, hi):
         return not isinstance(v, bool) and isinstance(v, (int, float)) and lo <= v <= hi
     inconnus = set(m) - CHAMPS_MATIERE
     if inconnus:
-        err.append(f"matiere : champ(s) inconnu(s) : {', '.join(sorted(inconnus))} "
-                   f"(attendus : {', '.join(sorted(CHAMPS_MATIERE))})")
+        err.append(f"matiere: unknown field(s): {', '.join(sorted(inconnus))} "
+                   f"(expected: {', '.join(sorted(CHAMPS_MATIERE))})")
     c = m.get("ciel")
     if c is not None and not (nombre(c, 0, 100) or (isinstance(c, dict) and c and set(c) <= set(MODES)
                                                     and all(nombre(x, 0, 100) for x in c.values()))):
-        err.append("matiere.ciel : part de la teinte en haut de page, de 0 à 100 (%), ou {\"clair\": 55, \"sombre\": 34}")
+        err.append("matiere.ciel: must be the share of tint at the top of the page, from 0 to 100 (%), or {\"clair\": 55, \"sombre\": 34}")
     for k, lo, hi, quoi in (("flou", 0, 40, "px"), ("saturation", 100, 200, "%"), ("bord", 0, 4, "px")):
         if k in m and not nombre(m[k], lo, hi):
-            err.append(f"matiere.{k} : nombre de {lo} à {hi} ({quoi})")
+            err.append(f"matiere.{k}: must be a number from {lo} to {hi} ({quoi})")
     f = m.get("formes")
     if f is not None and not isinstance(f, bool):
         if not (isinstance(f, dict) and set(f) <= {"seconde"} and (f.get("seconde") is None or (
                 isinstance(f["seconde"], str) and HEX.match(f["seconde"])))):
-            err.append("matiere.formes : true, false, ou {\"seconde\": \"#rrggbb\"} (couleur de la deuxième forme)")
+            err.append("matiere.formes: must be true, false, or {\"seconde\": \"#rrggbb\"} (color of the second shape)")
     if "orbe" in m and not isinstance(m["orbe"], bool):
-        err.append("matiere.orbe : true ou false")
+        err.append("matiere.orbe: must be true or false")
     a = m.get("arrondis")
     if a is not None:
         if not isinstance(a, dict):
-            err.append("matiere.arrondis : objet {\"panneau\": 30, \"carte\": 22, \"champ\": 16, \"bouton\": 999} attendu")
+            err.append("matiere.arrondis: must be an object {\"panneau\": 30, \"carte\": 22, \"champ\": 16, \"bouton\": 999}")
         else:
             for k, v in a.items():
                 if k not in ARRONDIS:
-                    err.append(f"matiere.arrondis.{k} : niveau inconnu ({', '.join(ARRONDIS)})")
+                    err.append(f"matiere.arrondis.{k}: unknown level (expected: {', '.join(ARRONDIS)})")
                 elif not nombre(v, 0, 999 if k == "bouton" else 40):
-                    err.append(f"matiere.arrondis.{k} : nombre de 0 à {999 if k == 'bouton' else 40} (px)")
+                    err.append(f"matiere.arrondis.{k}: must be a number from 0 to {999 if k == 'bouton' else 40} (px)")
     return err
 
 
-# D'où vient chaque rôle de matière dérivé : recalculé si l'une de ses sources change par rapport à la base.
+# Where each derived material role comes from: recomputed if one of its sources changes from the base.
 SOURCES_MATIERE = {"teinte": ("accent",), "sur-teinte": ("teinte", "fond", "texte"), "verre": ("fond", "texte"),
                    "verre-fort": ("verre",), "remplissage": ("fond", "texte"), "remplissage-survol": ("remplissage",),
                    "bord": ("fond",), "ombre": ("fond", "texte")}
@@ -1027,8 +1027,8 @@ def derive_matiere(role, p, cl):
 
 
 def resoudre_matiere(donne, base, p, avant):
-    """Rôles de matière d'un mode : donnés, sinon repris de la base (même luminosité de fond, sources inchangées),
-    sinon dérivés. avant : la palette de base du mode, pour savoir quels rôles ordinaires ont changé."""
+    """Material roles of a mode: given, else taken from the base (same background lightness, unchanged sources),
+    else derived. avant: the mode's base palette, to know which ordinary roles changed."""
     cl = classe(p["fond"])
     if base and classe(base["fond"]) != cl:
         base = None
@@ -1046,8 +1046,8 @@ def resoudre_matiere(donne, base, p, avant):
 
 
 def derives_matiere(p, mat):
-    """Valeurs calculées d'un mode : teintes mêlées (de blanc en clair, de surface-2 en sombre),
-    couleur du ciel en haut de page, formes du fond."""
+    """Computed values of a mode: mixed tints (with white in light mode, with surface-2 in dark mode),
+    sky color at the top of the page, background shapes."""
     sombre = classe(p["fond"]) == "sombre"
     t = p["teinte"]
     melange = p["surface-2"] if sombre else "#ffffff"
@@ -1056,8 +1056,8 @@ def derives_matiere(p, mat):
     d = {"teinte-douce": mix(melange, t, douce), "teinte-moyenne": mix(melange, t, moyenne),
          "teinte-bord": mix("#ffffff", t, .7), "teinte-survol": mix("#ffffff", t, .88),
          "ciel": mix(p["fond"] if sombre else "#ffffff", t, part), "melange": melange}
-    # Encres d'état en version douce (fond des puces et des options choisies) : en clair, la même teinte très claire
-    # (un mélange avec du blanc ternirait une encre foncée pour la lecture) ; en sombre, mêlée au fond comme la suite.
+    # State inks in a soft version (background of chips and chosen options): in light mode, the same hue, very light
+    # (a mix with white would dull an ink darkened for reading); in dark mode, mixed into the background like the rest.
     for e in ENCRES:
         if sombre:
             d[f"{e}-doux"] = mix(melange, p[e], .28)
@@ -1072,28 +1072,28 @@ def derives_matiere(p, mat):
 
 
 def fonds_matiere(p, mat, d):
-    """Ce sur quoi le texte peut se poser, en couleurs opaques : (dessous, panneaux), chacun {nom: couleur}."""
-    dessous = {"le fond": p["fond"], "le ciel": d["ciel"]}
+    """What text can sit on, as opaque colors: (what is underneath, panels), each {name: color}."""
+    dessous = {"the background": p["fond"], "the sky": d["ciel"]}
     if mat["formes"]:
         for i in (1, 2):
-            for k in ("le fond", "le ciel"):
-                dessous[f"la forme {i} sur {k}"] = mix(dessous[k], d[f"forme-{i}"], d["formes-op"])
+            for k in ("the background", "the sky"):
+                dessous[f"shape {i} on {k}"] = mix(dessous[k], d[f"forme-{i}"], d["formes-op"])
     panneaux = {}
     for k, u in dessous.items():
         v = sur(p["verre"], u)
-        panneaux[f"le verre sur {k}"] = v
-        panneaux[f"le remplissage sur le verre sur {k}"] = sur(p["remplissage"], v)
+        panneaux[f"the glass on {k}"] = v
+        panneaux[f"the fill on the glass on {k}"] = sur(p["remplissage"], v)
     return dessous, panneaux
 
 
 def lire_theme(ref, depuis, notes, chaine=()):
-    """Charge un thème (nom livré ou chemin) et sa chaîne de bases. Rend (nom, données brutes fusionnées, palettes).
+    """Loads a theme (built-in name or path) and its chain of bases. Returns (name, merged raw data, palettes).
 
-    Modes : ceux que le thème donne ; s'il n'en donne aucun, ceux de sa base. Avec une base explicite (« base »), les
-    modes de la base qu'il ne mentionne pas sont repris aussi (une retouche du sombre de papier garde son clair) ;
-    "clair": null ou "sombre": null en retire un."""
+    Modes: those the theme gives; if it gives none, those of its base. With an explicit base ("base"), the
+    base's modes it does not mention are taken too (adjusting papier's dark mode keeps its light one);
+    "clair": null or "sombre": null removes one."""
     if not isinstance(ref, str) or not ref.strip():
-        sys.exit("quizz : thème vide")
+        sys.exit("quizz: empty theme")
     ref = ALIAS.get(ref.lower(), ref)
     livre = THEMES / f"{ref}.json"
     if "/" not in ref and not ref.endswith(".json") and livre.is_file():
@@ -1104,26 +1104,26 @@ def lire_theme(ref, depuis, notes, chaine=()):
             chemin = depuis / chemin
         if not chemin.is_file():
             noms = ", ".join(sorted(x.stem for x in THEMES.glob("*.json")))
-            sys.exit(f"quizz : thème introuvable : {ref} (thèmes livrés : {noms})")
+            sys.exit(f"quizz: theme not found: {ref} (built-in themes: {noms})")
     chemin = chemin.resolve()
     if chemin in chaine:
-        sys.exit(f"quizz : thème {ref} : les bases tournent en rond")
+        sys.exit(f"quizz: theme {ref}: the bases go round in circles")
     try:
         t = json.loads(chemin.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, UnicodeDecodeError) as e:
-        sys.exit(f"quizz : thème {chemin} : JSON UTF-8 invalide ({e})")
+        sys.exit(f"quizz: theme {chemin}: invalid UTF-8 JSON ({e})")
     except OSError as e:
-        sys.exit(f"quizz : thème {chemin} illisible ({e})")
+        sys.exit(f"quizz: theme {chemin} unreadable ({e})")
     nom = t.get("nom") if isinstance(t, dict) and isinstance(t.get("nom"), str) else chemin.stem
     err = verifier_theme(t, nom)
     if err:
-        sys.exit(f"quizz : thème {nom} invalide\n  " + "\n  ".join(err))
+        sys.exit(f"quizz: invalid theme {nom}\n  " + "\n  ".join(err))
 
     base_ref = t.get("base", BASE_DEF if chemin != (THEMES / f"{BASE_DEF}.json").resolve() else None)
     if base_ref:
         _, b, bpal = lire_theme(base_ref, chemin.parent, notes, chaine + (chemin,))
         if base_ref.lower() in ALIAS and nom.lower() == base_ref.lower():
-            nom = b["nom"]  # réglage d'avant le renommage ({"nom": "Homie", "base": "homie"}) : le nom actuel
+            nom = b["nom"]  # setting from before the renaming ({"nom": "Homie", "base": "homie"}): the current name
     else:
         b, bpal = {"nom": "", "polices": {}, "arrondi": 12, "densite": "normal", "prefere": "sombre", "matiere": None}, {}
 
@@ -1138,8 +1138,8 @@ def lire_theme(ref, depuis, notes, chaine=()):
     repris = [m for m in MODES if m not in t and m in bpal and herite]
     modes = [m for m in MODES if m in donnes or m in repris]
     if not modes:
-        sys.exit(f"quizz : thème {nom} : aucun mode, ni sombre ni clair (ni donné, ni repris de sa base)")
-    fus["repris"] = [m for m in repris if donnes]  # modes tirés tels quels de la base à côté de ceux du thème
+        sys.exit(f"quizz: theme {nom}: no mode, neither sombre nor clair (neither given nor taken from its base)")
+    fus["repris"] = [m for m in repris if donnes]  # modes taken as is from the base alongside the theme's own
     fus["base"] = b["nom"]
     pal = {}
     for m in modes:
@@ -1156,54 +1156,54 @@ def lire_theme(ref, depuis, notes, chaine=()):
 
 def verifier_theme(t, nom):
     if not isinstance(t, dict):
-        return ["objet JSON attendu"]
+        return ["must be a JSON object"]
     err = []
     inconnus = set(t) - CHAMPS
     if inconnus:
-        err.append(f"champ(s) inconnu(s) : {', '.join(sorted(inconnus))} (attendus : {', '.join(sorted(CHAMPS))})")
+        err.append(f"unknown field(s): {', '.join(sorted(inconnus))} (expected: {', '.join(sorted(CHAMPS))})")
     for k in ("nom", "description", "base"):
         if k in t and not isinstance(t[k], str):
-            err.append(f"{k} : texte attendu")
+            err.append(f"{k}: must be text")
     if "prefere" in t and t["prefere"] not in MODES:
-        err.append("prefere : sombre ou clair")
+        err.append("prefere: must be sombre or clair")
     if isinstance(t.get("base"), str) and not t["base"].strip():
-        err.append("base : nom d'un thème livré ou chemin vers un fichier de thème attendu")
+        err.append("base: must be the name of a built-in theme or the path to a theme file")
     for m in MODES:
         if m not in t or t[m] is None:
             continue
         if not isinstance(t[m], dict):
-            err.append(f"{m} : objet {{\"fond\": \"#...\", ...}} attendu, ou null pour retirer ce mode de la base")
+            err.append(f"{m}: must be an object {{\"fond\": \"#...\", ...}}, or null to remove this mode of the base")
             continue
         for r, v in t[m].items():
             if r not in ROLES and r not in ROLES_MATIERE:
-                err.append(f"{m}.{r} : rôle inconnu (rôles : {', '.join(ROLES)} ; avec une matière : "
+                err.append(f"{m}.{r}: unknown role (roles: {', '.join(ROLES)}; with a matiere: "
                            f"{', '.join(ROLES_MATIERE)})")
             elif r in ROLES_MATIERE and ROLES_MATIERE[r][1]:
                 if not isinstance(v, str) or not HEXA.match(v):
-                    err.append(f"{m}.{r} : couleur #rgb, #rrggbb ou #rrggbbaa (translucide) attendue")
+                    err.append(f"{m}.{r}: must be a #rgb, #rrggbb or #rrggbbaa (translucent) color")
             elif not isinstance(v, str) or not HEX.match(v):
-                err.append(f"{m}.{r} : couleur #rgb ou #rrggbb attendue")
+                err.append(f"{m}.{r}: must be a #rgb or #rrggbb color")
     pol = t.get("polices")
     if pol is not None:
         if not isinstance(pol, dict):
-            err.append("polices : objet {\"titres\": \"Famille\", ...} attendu")
+            err.append("polices: must be an object {\"titres\": \"Family\", ...}")
         else:
             for r, v in pol.items():
                 fam = v.get("famille") if isinstance(v, dict) else v
                 gr = v.get("graisses") if isinstance(v, dict) else None
                 if r not in POLICES:
-                    err.append(f"polices.{r} : rôle inconnu ({', '.join(POLICES)})")
+                    err.append(f"polices.{r}: unknown role (expected: {', '.join(POLICES)})")
                 elif not isinstance(fam, str) or not FAMILLE.match(fam):
-                    err.append(f"polices.{r} : nom de famille Google Fonts attendu (mots de lettres et chiffres, "
-                               "séparés d'un seul espace)")
+                    err.append(f"polices.{r}: must be a Google Fonts family name (words of letters and digits, "
+                               "separated by a single space)")
                 elif gr is not None and not (isinstance(gr, list) and gr and all(
                         isinstance(g, int) and not isinstance(g, bool) and 100 <= g <= 900 and g % 100 == 0 for g in gr)):
-                    err.append(f"polices.{r}.graisses : liste de graisses (100 à 900) attendue")
+                    err.append(f"polices.{r}.graisses: must be a list of weights (100 to 900)")
     a = t.get("arrondi")
     if a is not None and (isinstance(a, bool) or not isinstance(a, (int, float)) or not 0 <= a <= 24):
-        err.append("arrondi : nombre de 0 à 24 (px)")
+        err.append("arrondi: must be a number from 0 to 24 (px)")
     if "densite" in t and not (isinstance(t["densite"], str) and t["densite"] in DENSITES):
-        err.append(f"densite : {', '.join(DENSITES)}")
+        err.append(f"densite: must be one of {', '.join(DENSITES)}")
     err += verifier_matiere(t.get("matiere"))
     return err
 
@@ -1225,8 +1225,8 @@ def variables_polices(th):
 
 
 def liens_polices(themes):
-    """Une feuille Google Fonts par famille (graisses réunies) : une graisse absente ne fait tomber qu'elle ;
-    si Google refuse les graisses, le lien se rabat sur la graisse normale."""
+    """One Google Fonts stylesheet per family (weights merged): a missing weight only takes down its own;
+    if Google refuses the weights, the link falls back to the regular weight."""
     fams = {}
     for th in themes:
         for role, v in th["polices"].items():
@@ -1259,7 +1259,7 @@ def css_rgba(c):
 
 
 def variables_matiere_theme(th):
-    """Ce qui ne change pas d'un mode à l'autre : flou, saturation, épaisseur du bord, arrondis par niveau."""
+    """What does not change from one mode to the other: blur, saturation, border width, radii per level."""
     m = th.get("matiere")
     if not m:
         return []
@@ -1289,7 +1289,7 @@ def variables_matiere(p, mat, indent):
 
 
 def attribut_matiere(th):
-    """L'attribut que build.py pose sur la page (__MATIERE__) : vide sans matière, la page reste celle d'avant."""
+    """The attribute build.py sets on the page (__MATIERE__): empty without a material, the page stays as before."""
     m = th.get("matiere")
     if not m:
         return ""
@@ -1298,8 +1298,8 @@ def attribut_matiere(th):
 
 
 def css_theme(th, pal):
-    """Variables du thème sur :root. Avec deux modes, le patron à trois états : le mode préféré en base, l'autre
-    selon prefers-color-scheme sauf si le viewer impose data-theme, et data-theme l'emporte dans les deux sens."""
+    """Theme variables on :root. With two modes, the three-state pattern: the preferred mode as the base, the other
+    following prefers-color-scheme unless the viewer forces data-theme, and data-theme wins both ways."""
     pref = th["prefere"]
     mat = th.get("matiere")
 
@@ -1325,20 +1325,20 @@ def charger(ref, depuis):
 
 
 def choisir_theme(cli, data, src):
-    """--theme > champ "theme" du quiz > ~/.claude/quizz-theme.json > THEME_DEF."""
+    """--theme > the quiz's "theme" field > ~/.claude/quizz-theme.json > THEME_DEF."""
     if cli:
-        return cli, Path.cwd(), "option --theme"
+        return cli, Path.cwd(), "--theme option"
     if data.get("theme"):
-        return data["theme"], src.parent, "champ theme du quiz"
+        return data["theme"], src.parent, "theme field of the quiz"
     if THEME_PERSO.is_file():
-        return str(THEME_PERSO), None, "thème perso"
-    return THEME_DEF, None, "par défaut"
+        return str(THEME_PERSO), None, "personal theme"
+    return THEME_DEF, None, "default"
 
 
-# ---------- Aperçu ----------
+# ---------- Preview ----------
 
 APERCU_CSS = """
-/* Page d'aperçu : sa propre enveloppe, neutre ; chaque panneau porte les variables d'un thème et d'un mode. */
+/* Preview page: its own neutral shell; each panel carries the variables of one theme and one mode. */
 :root { color-scheme: light; --a-bg: #ebebea; --a-text: #1c1d1f; --a-muted: #5d6066; --a-line: #d2d2cf; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { color-scheme: dark; --a-bg: #0d0d0e; --a-text: #e7e7e5; --a-muted: #9a9ca1; --a-line: #2a2b2e; }
@@ -1365,7 +1365,7 @@ body { background: var(--a-bg); color: var(--a-text); font-family: system-ui, -a
 .ap-actions .btn-fin { width: auto; padding: 11px 22px; }
 .ap-actions .tenir { margin-top: 0; }
 @media (max-width: 899px) { .ap { padding-top: 28px; } .ap-p { padding: 14px 14px 18px; } }
-/* Thème à matière : le panneau porte son ciel et ses formes, la question y devient un panneau de verre. */
+/* Theme with a material: the panel carries its sky and shapes, the question becomes a glass panel in it. */
 .ap-p[data-matiere~="verre"] {
   position: relative; isolation: isolate; overflow: hidden; border: var(--bord-l) solid var(--bord); border-radius: var(--r-panneau);
   background: linear-gradient(180deg, var(--ciel) 0, var(--bg) 320px);
@@ -1438,12 +1438,12 @@ def apercu(out, refs, langue=LANGUE_DEF):
     out.write_text(page, encoding="utf-8")
     for n in toutes:
         print(n)
-    print(f"{out} : aperçu de {len(refs)} thème(s) ({', '.join(t['nom'] for t in charges)})")
+    print(f"{out}: preview of {len(refs)} theme(s) ({', '.join(t['nom'] for t in charges)})")
 
 
 def capacites(equipe, images):
-    """Ce que la page déclare à la publication. Solo : seul l'auteur écrit, rien sur qui regarde. À plusieurs : chaque
-    participant écrit son avis (avis/{self}) et la page lit les profils pour nommer les avis."""
+    """What the page declares when published. Solo: only the author writes, nothing about who is looking. With others:
+    each participant writes their feedback (avis/{self}) and the page reads profiles to put names on it."""
     regles = [{"path": c, "read": "view", "write": "owner"} for c in ("reponses", "messages", "recadrage", "bilan")]
     if equipe:
         regles += [{"path": "avis", "read": "view", "write": "owner"}, {"path": "avis/{self}", "write": "interact"}]
@@ -1455,14 +1455,14 @@ def capacites(equipe, images):
 
 def main():
     args = sys.argv[1:]
-    usage = ("usage : python3 build.py questions.json sortie/index.html [--theme <nom|chemin>]\n"
-             "        python3 build.py --apercu sortie/apercu.html [--langue en] [thème ...]")
+    usage = ("usage: python3 build.py questions.json output/index.html [--theme <name|path>]\n"
+             "       python3 build.py --apercu output/preview.html [--langue en] [theme ...]")
     if args[:1] == ["--apercu"]:
         langue = LANGUE_DEF
         if "--langue" in args:
             i = args.index("--langue")
             if i + 1 >= len(args) or args[i + 1] not in langues_livrees():
-                sys.exit(f"quizz : --langue {' ou '.join(langues_livrees())} attendu\n{usage}")
+                sys.exit(f"quizz: --langue must be {' or '.join(langues_livrees())}\n{usage}")
             langue = args[i + 1]
             del args[i:i + 2]
         if len(args) < 2:
@@ -1481,29 +1481,29 @@ def main():
     try:
         data = json.loads(src.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
-        sys.exit(f"quizz : {src} n'est pas du JSON valide ({e})")
+        sys.exit(f"quizz: {src} is not valid JSON ({e})")
 
     errors = check(data)
     fichiers = preparer_images(data, src.resolve().parent, errors)
     raw = json.dumps(data, ensure_ascii=False, allow_nan=False)
     if "\u2014" in raw:
-        errors.append("tiret cadratin (U+2014) dans le texte : le remplacer par un tiret simple ou reformuler")
+        errors.append("em dash (U+2014) in the text: replace it with a plain hyphen or rephrase")
     if errors:
-        sys.exit("quizz : données invalides\n  " + "\n  ".join(errors))
+        sys.exit("quizz: invalid data\n  " + "\n  ".join(errors))
 
     ref, depuis, pourquoi = choisir_theme(cli, data, src)
     try:
         th, pal, notes = charger(ref, depuis)
     except SystemExit as e:
-        if pourquoi != "thème perso":
+        if pourquoi != "personal theme":
             raise
-        # Le fichier perso vaut pour tous les quiz : cassé, il ne doit pas bloquer chaque build.
-        print(f"{e.code}\n  {THEME_PERSO} ignoré, thème {THEME_DEF} à la place", file=sys.stderr)
-        pourquoi = "thème perso illisible, par défaut"
+        # The personal file applies to every quiz: broken, it must not block each build.
+        print(f"{e.code}\n  {THEME_PERSO} ignored, theme {THEME_DEF} used instead", file=sys.stderr)
+        pourquoi = "personal theme unreadable, default used"
         th, pal, notes = charger(THEME_DEF, None)
     langue = data.get("langue", LANGUE_DEF)
     textes = charger_langue(langue)
-    # Textes et thème d'abord : les données du quiz, posées ensuite, ne peuvent pas contenir un marqueur à remplacer.
+    # Texts and theme first: the quiz data, inserted afterwards, cannot contain a marker to replace.
     page = remplir_textes((ICI / "template.html").read_text(encoding="utf-8"), textes)
     page = page.replace("__LANG__", "" if langue == LANGUE_DEF else f" document.documentElement.lang = {json.dumps(langue)};", 1)
     page = page.replace("__POLICES__", liens_polices([th]), 1)
@@ -1513,7 +1513,7 @@ def main():
     page = page.replace("__DATA__", raw.replace("<", "\\u003c"), 1)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(page, encoding="utf-8")
-    # À côté de la page : une source de publication doit être dans le scratchpad ou le dossier de travail.
+    # Next to the page: a publishing source must be in the scratchpad or the working folder.
     dest = {}
     for publie, octets in fichiers.items():
         cible = out.resolve().parent / publie
@@ -1522,16 +1522,16 @@ def main():
             cible.write_bytes(octets)
         dest[publie] = str(cible)
     modes = " + ".join(m for m in [th["prefere"]] + [m for m in pal if m != th["prefere"]])
-    suit = ", suit l'appareil" if len(pal) > 1 else ""
-    repris = f" ; {' et '.join(th['repris'])} repris de la base {th['base']}" if th["repris"] else ""
-    print(f"thème {th['nom']} ({pourquoi}) : {modes}{suit}{repris}")
+    suit = ", follows the device" if len(pal) > 1 else ""
+    repris = f"; {' and '.join(th['repris'])} taken from base {th['base']}" if th["repris"] else ""
+    print(f"theme {th['nom']} ({pourquoi}): {modes}{suit}{repris}")
     for n in notes:
         print(n)
     nm = len(data.get("messages") or [])
     nv = len(visuels_du_quiz(data))
-    print(f"{out} : {len(data['questions'])} questions, {nm} messages, {nv} visuels, tour {data['tour']}"
+    print(f"{out}: {len(data['questions'])} questions, {nm} messages, {nv} visuals, round {data['tour']}"
           + ("" if langue == LANGUE_DEF else f", interface {langue}"))
-    if pourquoi == "par défaut" and not ASTUCE_THEME.exists():
+    if pourquoi == "default" and not ASTUCE_THEME.exists():
         print(textes["build"]["astuce_theme"])
         try:
             ASTUCE_THEME.parent.mkdir(parents=True, exist_ok=True)
@@ -1541,18 +1541,18 @@ def main():
     equipe = data.get("equipe") is True
     if not equipe and any(isinstance(o, dict) and "implique" in o
                           for q in data["questions"] for o in (q.get("options") or [])):
-        print("note : « implique » ne s'affiche qu'à plusieurs (equipe), il ne sert à rien dans ce quiz solo")
+        print("note: \"implique\" only shows in a quiz with others (equipe), it does nothing in this solo quiz")
     if dest:
         total = sum(len(o) for o in fichiers.values())
-        print(f"images : {len(dest)} fichier(s), {total / 1048576:.1f} Mo")
+        print(f"images: {len(dest)} file(s), {total / 1048576:.1f} MB")
         for ou, im in visuels_du_quiz(data):
             if "src" in im and len(fichiers[im["src"]]) > IMAGE_LOURDE:
-                print(f"  {ou} : image lourde ({len(fichiers[im['src']]) / 1048576:.1f} Mo), la page chargera lentement : réduis-la si tu peux")
-        print("à publier dans files : " + json.dumps(dest, ensure_ascii=False))
-    print(f"{'à plusieurs' if equipe else 'solo'}, capabilities à passer telles quelles : "
+                print(f"  {ou}: heavy image ({len(fichiers[im['src']]) / 1048576:.1f} MB), the page will load slowly: shrink it if you can")
+        print("to publish in files: " + json.dumps(dest, ensure_ascii=False))
+    print(f"{'with others' if equipe else 'solo'}, capabilities to pass as is: "
           + json.dumps(capacites(equipe, bool(dest)), ensure_ascii=False))
     if nv:
-        print(f"visuels à vérifier : python3 {ICI / 'verifie.py'} {out}")
+        print(f"visuals to check: python3 {ICI / 'check_visuals.py'} {out}")
 
 
 if __name__ == "__main__":

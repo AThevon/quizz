@@ -1,6 +1,6 @@
 {
   "nom": "Cobalt",
-  "description": "Un bleu cobalt profond assumé en fond, un accent chartreuse qui claque dessus, des angles doux. Sombre d'abord, un clair bleu pâle.",
+  "description": "A deep cobalt blue background, a chartreuse accent that pops on it, soft corners. Dark first, with a pale blue light mode.",
   "base": "ardoise",
   "prefere": "sombre",
   "sombre": {

@@ -1,6 +1,6 @@
 {
   "nom": "Papier",
-  "description": "Gris papier et encre bleu-vert de stylo plume, angles discrets, de l'air entre les questions : fait pour lire longtemps. Clair d'abord, un sombre papier carbone.",
+  "description": "Paper grey and the blue-green ink of a fountain pen, discreet corners, room between questions: made for reading at length. Light first, with a carbon-paper dark mode.",
   "base": "ardoise",
   "prefere": "clair",
   "clair": {

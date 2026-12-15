@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Vérifie les visuels d'un quiz construit, avant publication : rendus pour de vrai dans Chrome sans écran.
+"""Checks the visuals of a built quiz, before publishing: really rendered in headless Chrome.
 
-Usage : python3 verifie.py sortie/index.html [--mobile]
+Usage: python3 check_visuals.py output/index.html [--mobile]
 
-Pour chaque visuel : des contrôles mesurés dans la page (débordement de la toile, texte coupé ou tronqué, textes qui se
-chevauchent, contraste trop faible, texte minuscule, toile trop grande pour son contenu, image cassée ou de mauvaise
-forme), et une capture à taille réelle. Pour chaque question à visuels : une capture de la question telle qu'elle
-s'affiche dans la page (bureau, et téléphone avec --mobile). Les captures se regardent ensuite : les contrôles ne voient
-pas tout (un alignement raté, une maquette peu crédible).
+For each visual: checks measured in the page (overflowing the canvas, clipped or truncated text, overlapping
+texts, contrast too low, tiny text, canvas too large for its content, broken or misshapen image), and a
+capture at actual size. For each question with visuals: a capture of the question as it shows in the page
+(desktop, and phone with --mobile). The captures are then to be looked at: the checks don't see
+everything (a bad alignment, a mockup that isn't believable).
 
-Rien n'est publié ni modifié : une copie de la page (verif.html) et les captures vont dans verif/ à côté d'elle.
-Code de sortie : 0 sans problème relevé, 1 avec, 2 sans navigateur ou sans page.
+Nothing is published or modified: a copy of the page (check.html) goes next to it, and the captures into checks/.
+Exit code: 0 when no problem was found, 1 when some were, 2 without a browser or a page.
 """
 import glob
 import json
@@ -25,9 +25,9 @@ from pathlib import Path
 
 BUREAU = (1440, 900)
 TELEPHONE = (390, 844)
-ATTENTE_MS = 4000  # temps virtuel laissé à la page (polices, animations) avant de mesurer ou de capturer
+ATTENTE_MS = 4000  # virtual time left to the page (fonts, animations) before measuring or capturing
 
-# Injecté à la fin de la copie : mesure (#verif), isole un visuel à taille réelle (#vis=N) ou montre une question (#q=ID).
+# Injected at the end of the copy: measures (#verif), isolates a visual at actual size (#vis=N) or shows a question (#q=ID).
 SCRIPT = r"""
 <script>
 (function () {
@@ -36,7 +36,7 @@ SCRIPT = r"""
   function boites() { return Array.prototype.slice.call(document.querySelectorAll("article.q .vis-btn")); }
   function desc(el) {
     var t = (el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 40);
-    return el.localName + (el.classList && el.classList.length ? "." + Array.prototype.slice.call(el.classList).join(".") : "") + (t ? " « " + t + " »" : "");
+    return el.localName + (el.classList && el.classList.length ? "." + Array.prototype.slice.call(el.classList).join(".") : "") + (t ? ' "' + t + '"' : "");
   }
   function rgba(c) {
     var m = /rgba?\(([^)]+)\)/.exec(c || "");
@@ -53,7 +53,7 @@ SCRIPT = r"""
     var pile = [];
     for (var e = el; e; e = e.parentElement || (e.getRootNode && e.getRootNode().host) || null) {
       var cs = getComputedStyle(e);
-      if (cs.backgroundImage && cs.backgroundImage !== "none") return null;  // dégradé ou image : pas de mesure fiable
+      if (cs.backgroundImage && cs.backgroundImage !== "none") return null;  // gradient or image: no reliable measurement
       var c = rgba(cs.backgroundColor);
       if (c && c.a > 0) { pile.push(c); if (c.a >= 1) break; }
       if (e === hote) break;
@@ -88,9 +88,9 @@ SCRIPT = r"""
       var cs = getComputedStyle(el);
       var coupeX = cs.overflowX !== "visible" && el.scrollWidth > el.clientWidth + 1, coupeY = cs.overflowY !== "visible" && el.scrollHeight > el.clientHeight + 1;
       if ((coupeX || coupeY) && el.textContent.trim())
-        pb.push({ type: cs.textOverflow === "ellipsis" ? "tronque" : "coupe", ou: desc(el), detail: (coupeX ? "largeur " + el.scrollWidth + " pour " + el.clientWidth : "") + (coupeX && coupeY ? ", " : "") + (coupeY ? "hauteur " + el.scrollHeight + " pour " + el.clientHeight : "") + " px" });
+        pb.push({ type: cs.textOverflow === "ellipsis" ? "truncated" : "clipped", ou: desc(el), detail: (coupeX ? "width " + el.scrollWidth + " in " + el.clientWidth : "") + (coupeX && coupeY ? ", " : "") + (coupeY ? "height " + el.scrollHeight + " in " + el.clientHeight : "") + " px" });
     });
-    deborde.slice(0, 6).forEach(function (x) { pb.push({ type: "deborde", ou: desc(x.el), detail: "sort de la toile de " + Math.round(x.d) + " px" }); });
+    deborde.slice(0, 6).forEach(function (x) { pb.push({ type: "overflow", ou: desc(x.el), detail: "sticks out of the canvas by " + Math.round(x.d) + " px" }); });
     var tx = textes(sr), vus = {}, petits = null;
     for (var i = 0; i < tx.length; i++) {
       var a = tx[i];
@@ -101,8 +101,8 @@ SCRIPT = r"""
         if (c && f) {
           var t = mele(c, f), l1 = lum(t), l2 = lum(f), k = (Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05);
           var grand = fs >= 24 || fs >= 18.5 && parseInt(cs.fontWeight, 10) >= 700;
-          if (k < (grand ? 3 : 4.5) && !pb.some(function (p) { return p.type === "contraste" && p.ou === desc(a.el); }))
-            pb.push({ type: "contraste", ou: desc(a.el), detail: "contraste " + k.toFixed(1) + " (" + (grand ? 3 : 4.5) + " au moins)" });
+          if (k < (grand ? 3 : 4.5) && !pb.some(function (p) { return p.type === "contrast" && p.ou === desc(a.el); }))
+            pb.push({ type: "contrast", ou: desc(a.el), detail: "contrast " + k.toFixed(1) + " (" + (grand ? 3 : 4.5) + " at least)" });
         }
       }
       for (var j = i + 1; j < tx.length; j++) {
@@ -111,12 +111,12 @@ SCRIPT = r"""
         var ix = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), iy = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
         if (ix <= 0 || iy <= 0) continue;
         var part = ix * iy / Math.min(a.r.width * a.r.height, b.r.width * b.r.height);
-        if (part > .25 && pb.filter(function (p) { return p.type === "chevauche"; }).length < 4)
-          pb.push({ type: "chevauche", ou: desc(a.el), detail: "sur " + desc(b.el) });
+        if (part > .25 && pb.filter(function (p) { return p.type === "overlap"; }).length < 4)
+          pb.push({ type: "overlap", ou: desc(a.el), detail: "on " + desc(b.el) });
       }
     }
-    if (petits) pb.push({ type: "petit", ou: petits.ou, detail: "texte de " + petits.fs + " px à taille réelle, illisible une fois réduit" });
-    // Ce qui porte le contenu : les textes, les images et dessins, les blocs marqués qui ne sont pas un fond de toile.
+    if (petits) pb.push({ type: "tiny", ou: petits.ou, detail: "text of " + petits.fs + " px at actual size, unreadable once scaled down" });
+    // What carries the content: texts, images and drawings, marked blocks that are not a canvas background.
     var bb = null, surface = false;
     function ajoute(r) {
       var l = Math.max(r.left, R.left), t = Math.max(r.top, R.top), rr = Math.min(r.right, R.right), bo = Math.min(r.bottom, R.bottom);
@@ -129,7 +129,7 @@ SCRIPT = r"""
       var r = el.getBoundingClientRect(), cs = getComputedStyle(el);
       if (r.width < 1 || r.height < 1) return;
       if (r.width * r.height > .85 * w * h) {
-        // Un fond peint sur toute la toile : c'est la maquette elle-même (un écran, une carte), son vide est voulu.
+        // A background painted over the whole canvas: it is the mockup itself (a screen, a card), its empty space is intended.
         if ((rgba(cs.backgroundColor) || { a: 0 }).a > 0 || cs.backgroundImage !== "none") surface = true;
         return;
       }
@@ -139,28 +139,28 @@ SCRIPT = r"""
     });
     var hcs = getComputedStyle(hote);
     if ((rgba(hcs.backgroundColor) || { a: 0 }).a > 0 || hcs.backgroundImage !== "none") surface = true;
-    if (!bb) pb.push({ type: "vide", ou: "toile", detail: "rien de visible sur la toile" });
+    if (!bb) pb.push({ type: "empty", ou: "canvas", detail: "nothing visible on the canvas" });
     else {
       var cw = bb.r - bb.l, ch = bb.b - bb.t, part = cw * ch / (w * h);
       var vers = Math.round(cw + 48) + " x " + Math.round(ch + 48);
       if (surface ? part < .15 : cw < .55 * w || ch < .55 * h)
-        pb.push({ type: "toile", ou: "toile " + w + " x " + h, detail: "le contenu n'en occupe que " + Math.round(cw) + " x " + Math.round(ch) +
-          (surface ? " sur un fond plein : il sera minuscule en vignette, resserre la toile (vers " + vers + ") ou grossis le contenu"
-                   : " : toile à la forme du contenu, vers " + vers) });
+        pb.push({ type: "canvas", ou: "canvas " + w + " x " + h, detail: "the content only takes up " + Math.round(cw) + " x " + Math.round(ch) +
+          (surface ? ", on a solid background: it will be tiny as a thumbnail, tighten the canvas (to about " + vers + ") or enlarge the content"
+                   : ": give the canvas the shape of the content, about " + vers) });
     }
     return pb;
   }
   function fichier(img, v) {
     var pb = [];
-    if (!img.complete || !img.naturalWidth) pb.push({ type: "casse", ou: v.src, detail: "l'image ne se charge pas" });
+    if (!img.complete || !img.naturalWidth) pb.push({ type: "broken", ou: v.src, detail: "the image does not load" });
     else if (!/\.svg$/i.test(v.src)) {
       var r1 = img.naturalWidth / img.naturalHeight, r2 = v.w / v.h;
-      if (Math.abs(r1 - r2) / r2 > .02) pb.push({ type: "forme", ou: v.src, detail: "affichée " + img.naturalWidth + " x " + img.naturalHeight + ", place prévue " + v.w + " x " + v.h });
+      if (Math.abs(r1 - r2) / r2 > .02) pb.push({ type: "shape", ou: v.src, detail: "displayed " + img.naturalWidth + " x " + img.naturalHeight + ", reserved space " + v.w + " x " + v.h });
     }
     return pb;
   }
   function vis(b) { return b.vis || {}; }
-  // Une copie à taille réelle, hors de la page : la scène dessinée (son arbre isolé recopié) ou l'image.
+  // A copy at actual size, outside the page: the drawn scene (its isolated tree copied over) or the image.
   function copie(b) {
     var v = vis(b), sc = b.querySelector(".vis-scene"), d = document.createElement("div");
     d.style.cssText = "position:relative;overflow:hidden;width:" + v.w + "px;height:" + v.h + "px;background:var(--field)";
@@ -188,8 +188,8 @@ SCRIPT = r"""
     (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { setTimeout(go, 400); });
     setTimeout(go, 2500);
   }
-  // Sans défilement (Chrome sans écran capture mal une page défilée) : la question seule en haut de la colonne, dans la
-  // vraie mise en page (rail, largeurs, vignettes). Dès maintenant, pour que les images aient le temps d'arriver.
+  // Without scrolling (headless Chrome captures a scrolled page badly): the question alone at the top of the column, in
+  // the real layout (rail, widths, thumbnails). Right away, so that the images have time to arrive.
   function isoler() {
     var art = document.getElementById("q-" + P.get("q"));
     if (!art) return;
@@ -220,11 +220,11 @@ SCRIPT = r"""
       var hote = d.firstChild;
       var f = rgba(getComputedStyle(d).backgroundColor) || defaut;
       try {
-        if (b.querySelector(".vis-ko")) return { pb: [{ type: "casse", ou: v.src || "visuel", detail: "la page affiche « Visuel introuvable »" }] };
+        if (b.querySelector(".vis-ko")) return { pb: [{ type: "broken", ou: v.src || "visual", detail: 'the page shows "Visual not found"' }] };
         if (hote && hote.shadowRoot) return { pb: scene(hote, v.w, v.h, f), theme: /var\(--/.test(hote.shadowRoot.innerHTML) };
         if (hote && hote.localName === "img") return { pb: fichier(b.querySelector("img"), v) };
-        return { pb: [{ type: "vide", ou: "visuel", detail: "ni scène ni image dans la boîte" }] };
-      } catch (e) { return { pb: [{ type: "erreur", ou: "mesure", detail: String(e) }] }; }
+        return { pb: [{ type: "empty", ou: "visual", detail: "neither scene nor image in the box" }] };
+      } catch (e) { return { pb: [{ type: "error", ou: "measurement", detail: String(e) }] }; }
     });
     var pre = document.createElement("pre");
     pre.id = "verif-out";
@@ -236,7 +236,7 @@ SCRIPT = r"""
 """
 
 
-# Chrome sans écran ne fait pas de fenêtre plus étroite qu'environ 500 px : la page en mode téléphone vit dans un cadre.
+# Headless Chrome cannot make a window narrower than about 500 px: the page in phone mode lives in a frame.
 CADRE = """<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#777}iframe{display:block;border:0}</style>
 <iframe width="__L__" height="__H__"></iframe>
 <script>document.querySelector("iframe").src = location.hash.slice(1);</script>"""
@@ -262,7 +262,7 @@ def navigateur():
 
 
 def chrome(exe, args, url):
-    with tempfile.TemporaryDirectory(prefix="quizz-verif-") as profil:
+    with tempfile.TemporaryDirectory(prefix="quizz-check-") as profil:
         cmd = [exe, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
                "--mute-audio", "--force-device-scale-factor=1", f"--user-data-dir={profil}",
                f"--virtual-time-budget={ATTENTE_MS}"] + args + [url]
@@ -273,7 +273,7 @@ def chrome(exe, args, url):
 
 
 def visuels(data):
-    """Dans l'ordre de la page : pour chaque question, ses visuels puis ceux de ses options."""
+    """In page order: for each question, its visuals then those of its options."""
     out = []
     for q in data.get("questions") or []:
         v = q.get("visuel")
@@ -291,49 +291,49 @@ def main():
     mobile = "--mobile" in args
     args = [a for a in args if a != "--mobile"]
     if len(args) != 1:
-        print("usage : python3 verifie.py sortie/index.html [--mobile]", file=sys.stderr)
+        print("usage: python3 check_visuals.py output/index.html [--mobile]", file=sys.stderr)
         sys.exit(2)
     page = Path(args[0]).resolve()
     if not page.is_file():
-        print(f"verifie : {page} introuvable", file=sys.stderr)
+        print(f"check_visuals: {page} not found", file=sys.stderr)
         sys.exit(2)
     html_ = page.read_text(encoding="utf-8")
     m = re.search(r'<script id="quiz-data" type="application/json">(.*?)</script>', html_, re.DOTALL)
     if not m:
-        print("verifie : pas de données de quiz dans la page (construis-la d'abord avec build.py)", file=sys.stderr)
+        print("check_visuals: no quiz data in the page (build it first with build.py)", file=sys.stderr)
         sys.exit(2)
     data = json.loads(m.group(1))
     vs = visuels(data)
     if not vs:
-        print("aucun visuel dans ce quiz : rien à vérifier")
+        print("no visuals in this quiz: nothing to check")
         return
     exe = navigateur()
     if not exe:
-        print("verifie : aucun Chrome ou Chromium trouvé (QUIZZ_CHROME=chemin pour en donner un). Sans navigateur, "
-              "rends les visuels autrement (Playwright si tu l'as) ou relis leur code avec soin.", file=sys.stderr)
+        print("check_visuals: no Chrome or Chromium found (QUIZZ_CHROME=path to provide one). Without a browser, "
+              "render the visuals another way (Playwright if you have it) or reread their code carefully.", file=sys.stderr)
         sys.exit(2)
 
-    copie = page.with_name("verif.html")
+    copie = page.with_name("check.html")
     copie.write_text(html_ + SCRIPT, encoding="utf-8")
-    cadre = page.with_name("verif-telephone.html")
+    cadre = page.with_name("check-phone.html")
     cadre.write_text(CADRE.replace("__L__", str(TELEPHONE[0])).replace("__H__", str(TELEPHONE[1])), encoding="utf-8")
-    dossier = page.parent / "verif"
+    dossier = page.parent / "checks"
     if dossier.is_dir():
         for f in dossier.glob("*.png"):
             f.unlink()
     dossier.mkdir(exist_ok=True)
     url = copie.as_uri()
-    # Deux modes quand le thème en a deux : un visuel qui suit le thème se regarde dans chacun.
+    # Two modes when the theme has two: a visual that follows the theme is looked at in each.
     modes = ["dark", "light"] if "@media (prefers-color-scheme" in html_ else [None]
 
     r = chrome(exe, ["--dump-dom", f"--window-size={BUREAU[0]},{BUREAU[1]}"], url + "#verif")
     mesure = re.search(r'<pre id="verif-out">(.*?)</pre>', r.stdout if r else "", re.DOTALL)
     if not mesure:
-        print("verifie : la mesure n'a rien rendu (page cassée ?)" + (f"\n{r.stderr[-800:]}" if r and r.stderr else ""), file=sys.stderr)
+        print("check_visuals: the measurement returned nothing (broken page?)" + (f"\n{r.stderr[-800:]}" if r and r.stderr else ""), file=sys.stderr)
         sys.exit(2)
     resultats = json.loads(mesure.group(1).replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"').replace("&amp;", "&"))
     if len(resultats) != len(vs):
-        print(f"verifie : {len(resultats)} visuels dans la page pour {len(vs)} dans les données", file=sys.stderr)
+        print(f"check_visuals: {len(resultats)} visuals in the page for {len(vs)} in the data", file=sys.stderr)
 
     travaux = []
     for i, (qid, nom, v) in enumerate(vs):
@@ -342,11 +342,11 @@ def main():
         for mode in (modes if res.get("theme") else modes[:1]):
             suffixe = f"-{'sombre' if mode == 'dark' else 'clair'}" if mode and len(modes) > 1 and res.get("theme") else ""
             frag = f"#vis={i}" + (f"&mode={mode}" if mode else "")
-            travaux.append((dossier / f"visuel-{nom}{suffixe}.png", (w, h), frag))
+            travaux.append((dossier / f"visual-{nom}{suffixe}.png", (w, h), frag))
     for qid in dict.fromkeys(q for q, _, _ in vs):
-        travaux.append((dossier / f"question-{qid}-bureau.png", BUREAU, f"#q={qid}"))
+        travaux.append((dossier / f"question-{qid}-desktop.png", BUREAU, f"#q={qid}"))
         if mobile:
-            travaux.append((dossier / f"question-{qid}-telephone.png", (max(TELEPHONE[0], 520), TELEPHONE[1]), f"#q={qid}", cadre))
+            travaux.append((dossier / f"question-{qid}-phone.png", (max(TELEPHONE[0], 520), TELEPHONE[1]), f"#q={qid}", cadre))
 
     def capture(t):
         chemin, (w, h), frag = t[:3]
@@ -361,17 +361,17 @@ def main():
     for i, (qid, nom, v) in enumerate(vs):
         pb = (resultats[i] if i < len(resultats) else {}).get("pb", [])
         n += len(pb)
-        print(f"{nom} ({v.get('w')} x {v.get('h')}) : " + ("rien relevé" if not pb else f"{len(pb)} problème(s)"))
+        print(f"{nom} ({v.get('w')} x {v.get('h')}): " + ("nothing found" if not pb else f"{len(pb)} problem(s)"))
         for p in pb:
-            print(f"  {p['type']} : {p['ou']} : {p['detail']}")
+            print(f"  {p['type']}: {p['ou']}: {p['detail']}")
     ok = [str(c) for c in faites if c]
-    print(f"\ncaptures à regarder ({len(ok)}) :")
+    print(f"\ncaptures to look at ({len(ok)}):")
     for c in ok:
         print(f"  {c}")
     if len(ok) < len(travaux):
-        print(f"  {len(travaux) - len(ok)} capture(s) ratée(s)")
-    print("\nLes contrôles ne voient pas tout : regarde chaque capture (alignements, crédibilité, rien de bizarre), "
-          "corrige le JSON, reconstruis, revérifie.")
+        print(f"  {len(travaux) - len(ok)} capture(s) failed")
+    print("\nThe checks don't see everything: look at each capture (alignment, believability, nothing odd), "
+          "fix the JSON, rebuild, check again.")
     sys.exit(1 if n else 0)
 
 

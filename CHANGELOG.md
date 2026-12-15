@@ -2,6 +2,12 @@
 
 Versions follow [SemVer](https://semver.org/). Details for each version are on the [Releases](https://github.com/AThevon/quizz/releases) page.
 
+## 1.12.0 (2026-12-15)
+
+- The skill's instructions, scripts and messages are now in English. Quizzes are still written in your language, and the page still exists in English and in French.
+- The decision log page has an English interface, and a French one when the browser is in French.
+- Some files of the skill have a new name: `verifie.py` is `check_visuals.py`, `registre.html` is `decision-log.html`. Quizzes already published, personal themes and the existing decision log keep working as they are.
+
 ## 1.11.0 (2026-12-01)
 
 - The skill is now `/multiquizz` (it was `/quizz`), to tell it apart from other quiz skills you may have. In a plugin listing it shows as `quizz:multiquizz`. Everything else stays: themes with `/multiquizz theme`, your `~/.claude/quizz-theme.json` and decision log keep working as they are.
