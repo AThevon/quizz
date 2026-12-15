@@ -1,6 +1,6 @@
 {
   "nom": "Bubble",
-  "description": "La bulle de verre, le thème par défaut : un ciel pervenche qui fond vers un blanc bleuté, des panneaux de verre laiteux bordés de blanc, tout en rondeurs, Fredoka et Figtree, deux formes qui dérivent au fond et une petite orbe. Clair d'abord, avec une nuit indigo.",
+  "description": "The glass bubble, the default theme: a periwinkle sky fading to bluish white, milky glass panels with white edges, rounded everywhere, Fredoka and Figtree, two shapes drifting in the back and a small orb. Light first, with an indigo night mode.",
   "prefere": "clair",
   "clair": {
     "fond": "#f7f8fc", "surface": "#ffffff", "surface-2": "#eef0f8", "champ": "#ffffff", "ligne": "#e6e7ed",

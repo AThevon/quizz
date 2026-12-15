@@ -3,7 +3,7 @@
   "owner": { "name": "AThevon" },
   "metadata": {
     "description": "/multiquizz for Claude Code: pending questions become a clickable quiz, Claude applies your answers.",
-    "version": "1.11.0"
+    "version": "1.12.0"
   },
   "plugins": [
     {

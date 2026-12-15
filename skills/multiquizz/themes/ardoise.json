@@ -1,6 +1,6 @@
 {
   "nom": "Ardoise",
-  "description": "Le thème d'origine : ardoise foncée monochrome, un seul accent vert pour l'interface, tampons en Anton. Sombre seulement.",
+  "description": "The original theme: dark monochrome slate, a single green accent for the interface, stamps in Anton. Dark only.",
   "sombre": {
     "fond": "#131518", "surface": "#1a1d21", "surface-2": "#22262b", "champ": "#0e1012", "ligne": "#2d3238",
     "controle": "#6b737d", "texte": "#e6e9ec", "texte-2": "#b2b8bf", "discret": "#8d949c",

@@ -1,13 +1,14 @@
-<title>Registre des décisions</title>
+<title>Decision log</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* Registre des décisions : les décisions tirées des quiz, écrites par Claude dans la collection `decisions`.
-   Rail des projets à gauche, liste groupée par projet puis par jour à droite. Lecture seule.
-   Thème : bubble, celui par défaut des quiz. La page se publie telle quelle, sans build : les variables ci-dessous sont
-   celles que build.py calcule depuis themes/bubble.json, à recopier si ce thème change. */
+/* Decision log: the decisions taken in the quizzes, written by Claude in the `decisions` collection.
+   Project rail on the left, list grouped by project then by day on the right. Read only.
+   Theme: bubble, the default one of the quizzes. The page is published as is, without a build: the variables below are
+   those build.py computes from themes/bubble.json, to copy again if that theme changes.
+   Texts are in English; a browser set to French gets the French version (FR, at the top of the script). */
 :root {
   --title: "Fredoka", "Helvetica Neue", Arial, system-ui, sans-serif;
   --sans: "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -135,7 +136,7 @@ button { cursor: pointer; }
 [hidden] { display: none !important; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* ---------- Mise en page ---------- */
+/* ---------- Layout ---------- */
 .app {
   display: grid;
   grid-template-columns: 264px minmax(0, 1fr);
@@ -143,7 +144,7 @@ button { cursor: pointer; }
   margin: 0 auto;
   position: relative; isolation: isolate;
 }
-/* Le ciel en haut de page et les deux formes qui dérivent, derrière tout et fixes. */
+/* The sky at the top of the page and the two drifting shapes, behind everything and fixed. */
 .app::before {
   content: ""; position: fixed; inset: 0 0 auto; height: 420px; z-index: -2; pointer-events: none;
   background: linear-gradient(180deg, var(--ciel) 0, var(--bg) 320px);
@@ -155,13 +156,13 @@ button { cursor: pointer; }
 .app::after { width: min(52vw, 520px); right: -12vw; top: 90px; background: var(--forme-1); animation: derive 90s linear infinite; }
 main::before { width: min(36vw, 360px); left: -10vw; top: 46vh; background: var(--forme-2); animation: derive 120s linear infinite reverse; }
 @keyframes derive { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-28px, 18px); } 50% { transform: translate(-8px, 40px); } 75% { transform: translate(20px, 14px); } }
-/* Le verre : rail, en-tête et états. */
+/* The glass: rail, header and states. */
 .rail, .top, .etat {
   background: var(--verre); -webkit-backdrop-filter: blur(var(--flou)) saturate(var(--sat)); backdrop-filter: blur(var(--flou)) saturate(var(--sat));
   border: var(--bord-l) solid var(--bord); border-radius: var(--r-panneau); box-shadow: var(--ombre-2);
 }
 
-/* ---------- Rail des projets ---------- */
+/* ---------- Project rail ---------- */
 .rail {
   position: sticky;
   top: calc(env(safe-area-inset-top, 0px) + 16px);
@@ -197,7 +198,7 @@ main::before { width: min(36vw, 360px); left: -10vw; top: 46vh; background: var(
 .live { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
 .live.err { color: var(--rasp); }
 
-/* ---------- Colonne de lecture ---------- */
+/* ---------- Reading column ---------- */
 main { padding-block: clamp(32px, 6vh, 64px) 96px; min-width: 0; }
 .top { max-width: 960px; padding: 24px 28px 26px; }
 .eyebrow {
@@ -211,7 +212,7 @@ h1 {
 }
 .intro { margin: 18px 0 0; max-width: 40em; font-size: 17px; line-height: 1.55; color: var(--text-2); }
 
-/* barre d'outils : recherche, projet (mobile), remplacées */
+/* toolbar: search, project (mobile), replaced */
 .tools {
   position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); z-index: 10;
   max-width: 960px; margin-top: 20px; padding: 10px 18px 10px 12px;
@@ -260,7 +261,7 @@ kbd {
 .result strong { font-weight: 700; }
 .alerte { margin: 10px 0 0; max-width: 960px; padding: 10px 16px; font-size: 14px; line-height: 1.5; color: var(--rasp); background: var(--verre-fort); border-radius: var(--r-champ); }
 
-/* ---------- Groupes ---------- */
+/* ---------- Groups ---------- */
 .proj { max-width: 960px; margin-top: 48px; }
 .proj:first-child { margin-top: 28px; }
 .proj-h { display: flex; align-items: baseline; gap: 14px; margin: 0 0 6px; padding-left: 6px; scroll-margin-top: 112px; }
@@ -273,7 +274,7 @@ kbd {
 }
 .decs { display: flex; flex-direction: column; gap: 10px; }
 
-/* ---------- Décision ---------- */
+/* ---------- Decision ---------- */
 .dec {
   background: var(--verre); border: var(--bord-l) solid var(--bord); border-radius: var(--r-carte); box-shadow: var(--ombre-1);
   padding: 14px 18px 14px; scroll-margin-top: 112px;
@@ -307,7 +308,7 @@ kbd {
 mark { background: transparent; color: var(--sun); font-weight: 600; text-decoration: underline; text-decoration-color: var(--sun); text-underline-offset: 3px; }
 .dec[data-statut="remplacee"] .dec-t mark { text-decoration: line-through; }
 
-/* ---------- États ---------- */
+/* ---------- States ---------- */
 .etat {
   max-width: 960px; margin-top: 28px; padding: 22px 28px 24px;
 }
@@ -338,7 +339,7 @@ mark { background: transparent; color: var(--sun); font-weight: 600; text-decora
   .etat { padding: 18px 18px 20px; }
 }
 @media (hover: none) { .search kbd { display: none; } }
-/* Au doigt : des cibles d'au moins 44 px de haut, sans changer la mise en page. */
+/* Touch: targets at least 44 px high, without changing the layout. */
 @media (pointer: coarse) {
   .dec-meta .lien, .dec-meta .btn-lien, .toggle { display: inline-flex; align-items: center; min-height: 44px; }
   .dec-meta { row-gap: 0; }
@@ -349,37 +350,37 @@ mark { background: transparent; color: var(--sun); font-weight: 600; text-decora
 </style>
 
 <div class="app">
-  <aside class="rail" aria-label="Projets">
+  <aside class="rail" aria-label="Projects">
     <div class="rail-head">
-      <div class="count"><span class="count-n" id="total">0</span><span class="count-l" id="total-l">décisions</span></div>
+      <div class="count"><span class="count-n" id="total">0</span><span class="count-l" id="total-l">decisions</span></div>
       <p class="count-sub" id="total-sub"></p>
     </div>
     <div class="rail-list">
-      <p class="rail-group" id="pj-label">Projets</p>
+      <p class="rail-group" id="pj-label">Projects</p>
       <div id="pj-list" role="group" aria-labelledby="pj-label"></div>
     </div>
-    <div class="rail-foot"><p class="live" id="live" aria-live="polite">Lecture du registre…</p></div>
+    <div class="rail-foot"><p class="live" id="live" aria-live="polite">Reading the log…</p></div>
   </aside>
 
   <main>
     <header class="top">
-      <p class="eyebrow">Registre</p>
-      <h1>Ce qui a été décidé</h1>
-      <p class="intro">Les décisions prises dans les quiz, telles que Claude les a appliquées. Les plus récentes d'abord, rangées par projet.</p>
+      <p class="eyebrow">Log</p>
+      <h1>What was decided</h1>
+      <p class="intro">The decisions taken in the quizzes, as Claude applied them. Most recent first, grouped by project.</p>
     </header>
 
     <div class="tools" id="tools">
       <div class="search">
-        <label class="sr" for="q">Rechercher dans les décisions</label>
-        <input id="q" type="search" placeholder="Rechercher une décision" autocomplete="off" spellcheck="false" enterkeyhint="search">
+        <label class="sr" for="q">Search the decisions</label>
+        <input id="q" type="search" placeholder="Search for a decision" autocomplete="off" spellcheck="false" enterkeyhint="search">
         <kbd id="q-kbd" aria-hidden="true">/</kbd>
-        <button class="search-x" id="q-x" type="button" aria-label="Effacer la recherche" hidden>×</button>
+        <button class="search-x" id="q-x" type="button" aria-label="Clear the search" hidden>×</button>
       </div>
       <div class="pj-select">
-        <label class="sr" for="pj-sel">Projet</label>
+        <label class="sr" for="pj-sel">Project</label>
         <select id="pj-sel"></select>
       </div>
-      <label class="toggle"><input type="checkbox" id="rempl" checked> <span class="long">Montrer les remplacées</span><span class="court" aria-hidden="true">Remplacées</span></label>
+      <label class="toggle"><input type="checkbox" id="rempl" checked> <span class="long">Show the replaced ones</span><span class="court" aria-hidden="true">Replaced</span></label>
     </div>
     <p class="result" id="result" aria-live="polite"></p>
     <p class="alerte" id="alerte" role="status" hidden></p>
@@ -390,9 +391,9 @@ mark { background: transparent; color: var(--sun); font-weight: 600; text-decora
 </div>
 
 <script>
-// Données : collection `decisions` de la db de cet artefact, un document par décision, écrit par Claude (ArtifactData) :
+// Data: `decisions` collection of this artifact's db, one document per decision, written by Claude (ArtifactData):
 //   { projet, sujet, question, decision, le (iso), quiz (url), tour, qid, statut: "active" | "remplacee", remplacee_par?, note? }
-// remplacee_par est l'id d'un autre document de `decisions`. La page ne fait que lire.
+// remplacee_par is the id of another document of `decisions`. The page only reads.
 (function () {
   "use strict";
   var TOUS = "";
@@ -416,24 +417,42 @@ mark { background: transparent; color: var(--sun); font-weight: 600; text-decora
     }
     return el;
   }
+  // Interface language: French when the browser is in French, English otherwise.
+  var FR = /^fr\b/i.test(navigator.language || "");
+  var LOCALE = FR ? "fr-FR" : /^en\b/i.test(navigator.language || "") ? navigator.language : "en-GB";
+  function T(en, fr) { return FR ? fr : en; }
+  function cite(s) { return FR ? "« " + s + " »" : "“" + s + "”"; }
+  document.documentElement.lang = FR ? "fr" : "en";
+  if (FR) [
+    [".rail", "Projets", "aria-label"], ["#total-l", "décisions"], ["#pj-label", "Projets"], ["#live", "Lecture du registre…"],
+    [".eyebrow", "Registre"], [".top h1", "Ce qui a été décidé"],
+    [".intro", "Les décisions prises dans les quiz, telles que Claude les a appliquées. Les plus récentes d'abord, rangées par projet."],
+    ["label[for=q]", "Rechercher dans les décisions"], ["#q", "Rechercher une décision", "placeholder"],
+    ["#q-x", "Effacer la recherche", "aria-label"], ["label[for=pj-sel]", "Projet"],
+    [".toggle .long", "Montrer les remplacées"], [".toggle .court", "Remplacées"]
+  ].forEach(function (t) {
+    var el = document.querySelector(t[0]);
+    if (t[2]) el.setAttribute(t[2], t[1]); else el.textContent = t[1];
+  });
+
   function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
 
-  /* ---------- Modèle ---------- */
-  var DECS = [];        // décisions lues, déjà nettoyées (copies, jamais les objets gelés de la db)
+  /* ---------- Model ---------- */
+  var DECS = [];        // decisions read, already cleaned (copies, never the frozen db objects)
   var PAR_ID = {};
-  var REMPLACE = {};    // id remplaçante -> [ids remplacées]
+  var REMPLACE = {};    // replacing id -> [replaced ids]
   var etatDb = "charge"; // charge | ok | sans | err
   var errCode = "";
   var filtre = { projet: lsGet(LS_PJ) || TOUS, texte: "", remplacees: lsGet(LS_RE) !== "0" };
-  var cartes = {};      // id -> { sig, el } : une carte n'est refaite que si sa décision ou la recherche change
+  var cartes = {};      // id -> { sig, el }: a card is only rebuilt when its decision or the search changes
 
   function str(v) { return typeof v === "string" ? v.trim() : ""; }
   function nettoie(id, d) {
     var le = str(d.le), t = le ? Date.parse(le) : NaN;
     return {
       id: id,
-      projet: str(d.projet) || "Sans projet",
+      projet: str(d.projet) || T("No project", "Sans projet"),
       sujet: str(d.sujet),
       question: str(d.question),
       decision: str(d.decision),
@@ -446,7 +465,7 @@ mark { background: transparent; color: var(--sun); font-weight: 600; text-decora
       remplacee_par: str(d.remplacee_par)
     };
   }
-  // Texte replié de la décision, calculé une fois à la lecture (la saisie ne refait que des indexOf).
+  // Folded text of the decision, computed once on read (typing only runs indexOf again).
   function foin(x) {
     if (x.foin == null) x.foin = plieTout([x.projet, x.sujet, x.question, x.decision, x.note, x.qid, x.tour].join(" \n "));
     return x.foin;
@@ -464,12 +483,12 @@ mark { background: transparent; color: var(--sun); font-weight: 600; text-decora
     DECS.forEach(function (x) {
       if (x.statut === "remplacee" && x.remplacee_par && PAR_ID[x.remplacee_par]) (REMPLACE[x.remplacee_par] = REMPLACE[x.remplacee_par] || []).push(x.id);
     });
-    // Plus récent d'abord ; sans date à la fin.
+    // Most recent first; undated ones at the end.
     DECS.sort(function (a, b) { return (b.t == null ? -Infinity : b.t) - (a.t == null ? -Infinity : a.t) || (a.id < b.id ? -1 : 1); });
   }
 
-  /* ---------- Recherche ---------- */
-  // Insensible à la casse et aux accents. On replie caractère par caractère pour retrouver les positions d'origine.
+  /* ---------- Search ---------- */
+  // Case and accent insensitive. Folded character by character to find the original positions again.
   function plie(c) { return c.normalize ? c.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase() : c.toLowerCase(); }
   function plieTout(s) { var o = ""; for (var i = 0; i < s.length; i++) o += plie(s[i]); return o; }
   function termes() { return plieTout(filtre.texte).split(/\s+/).filter(Boolean); }
@@ -478,7 +497,7 @@ mark { background: transparent; color: var(--sun); font-weight: 600; text-decora
     var f = foin(x);
     return ts.every(function (t) { return f.indexOf(t) >= 0; });
   }
-  // Repli d'un champ avec, pour chaque caractère replié, sa position d'origine ; gardé jusqu'au prochain snapshot.
+  // Folding of a field with, for each folded character, its original position; kept until the next snapshot.
   var PLIS = {};
   function plis(texte) {
     var c = PLIS[texte];
@@ -487,7 +506,7 @@ mark { background: transparent; color: var(--sun); font-weight: 600; text-decora
     for (var i = 0; i < texte.length; i++) { var p = plie(texte[i]); for (var j = 0; j < p.length; j++) { s += p[j]; map.push(i); } }
     return (PLIS[texte] = { s: s, map: map });
   }
-  // Texte avec les termes trouvés dans des <mark>, construit en nœuds (jamais d'innerHTML).
+  // Text with the terms found inside <mark>, built as nodes (never innerHTML).
   function marque(texte, ts) {
     var f = document.createDocumentFragment();
     if (!ts.length) { f.appendChild(document.createTextNode(texte)); return f; }
@@ -512,21 +531,21 @@ mark { background: transparent; color: var(--sun); font-weight: 600; text-decora
     return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
   }
   function jourLabel(x) {
-    if (x.t == null) return "Sans date";
+    if (x.t == null) return T("No date", "Sans date");
     var d = new Date(x.t), auj = new Date(), hier = new Date(); hier.setDate(auj.getDate() - 1);
     function meme(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
     var o = { weekday: "long", day: "numeric", month: "long" };
     if (d.getFullYear() !== AN) o.year = "numeric";
-    var s = d.toLocaleDateString("fr-FR", o);
-    if (meme(d, auj)) return "Aujourd'hui, " + s;
-    if (meme(d, hier)) return "Hier, " + s;
+    var s = d.toLocaleDateString(LOCALE, o);
+    if (meme(d, auj)) return T("Today, ", "Aujourd'hui, ") + s;
+    if (meme(d, hier)) return T("Yesterday, ", "Hier, ") + s;
     return s;
   }
-  function heure(x) { return x.t == null ? "" : new Date(x.t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); }
-  function dateCourte(x) { return x.t == null ? "" : new Date(x.t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }); }
+  function heure(x) { return x.t == null ? "" : new Date(x.t).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }); }
+  function dateCourte(x) { return x.t == null ? "" : new Date(x.t).toLocaleDateString(LOCALE, { day: "numeric", month: "short" }); }
   function court(s, n) { return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s; }
 
-  /* ---------- Rendu ---------- */
+  /* ---------- Rendering ---------- */
   function visibles(sansProjet) {
     var ts = termes();
     return DECS.filter(function (x) {
@@ -536,7 +555,7 @@ mark { background: transparent; color: var(--sun); font-weight: 600; text-decora
     });
   }
   function projets() {
-    // Projets dans l'ordre de leur décision la plus récente (DECS est déjà trié).
+    // Projects in the order of their most recent decision (DECS is already sorted).
     var vus = [], n = {};
     DECS.forEach(function (x) { if (!(x.projet in n)) { vus.push(x.projet); n[x.projet] = 0; } });
     return vus;
@@ -547,16 +566,16 @@ mark { background: transparent; color: var(--sun); font-weight: 600; text-decora
     var c = cartes[x.id];
     if (c && c.sig === sig) return c.el;
     var meta = h("div", { class: "dec-meta" });
-    if (x.statut === "remplacee") meta.appendChild(h("span", { class: "tag" }, "Remplacée"));
-    if (x.tour || x.qid) meta.appendChild(h("span", { class: "chip", title: "Tour et question du quiz" }, [x.tour, x.qid].filter(Boolean).join(" · ")));
-    if (x.quiz) meta.appendChild(h("a", { class: "lien", href: x.quiz, target: "_blank", rel: "noopener noreferrer" }, "Ouvrir le quiz"));
+    if (x.statut === "remplacee") meta.appendChild(h("span", { class: "tag" }, T("Replaced", "Remplacée")));
+    if (x.tour || x.qid) meta.appendChild(h("span", { class: "chip", title: T("Round and question of the quiz", "Tour et question du quiz") }, [x.tour, x.qid].filter(Boolean).join(" · ")));
+    if (x.quiz) meta.appendChild(h("a", { class: "lien", href: x.quiz, target: "_blank", rel: "noopener noreferrer" }, T("Open the quiz", "Ouvrir le quiz")));
     var par = x.statut === "remplacee" && x.remplacee_par ? PAR_ID[x.remplacee_par] : null;
     if (par) meta.appendChild(h("button", { class: "btn-lien", type: "button", onclick: function () { vise(par.id); } },
-      "Remplacée par : " + court(par.decision || par.question, 60)));
+      T("Replaced by: ", "Remplacée par : ") + court(par.decision || par.question, 60)));
     (REMPLACE[x.id] || []).forEach(function (id) {
       var v = PAR_ID[id];
       meta.appendChild(h("button", { class: "btn-lien", type: "button", onclick: function () { vise(id); } },
-        "Remplace la décision" + (v.t != null ? " du " + dateCourte(v) : "")));
+        T("Replaces the decision", "Remplace la décision") + (v.t != null ? T(" of ", " du ") + dateCourte(v) : "")));
     });
     var head = h("div", { class: "dec-head" },
       x.sujet ? h("span", { class: "dec-sujet" }, marque(x.sujet, ts)) : null,
@@ -577,8 +596,8 @@ mark { background: transparent; color: var(--sun); font-weight: 600; text-decora
     var liste = projets();
     if (filtre.projet && liste.indexOf(filtre.projet) < 0 && etatDb === "ok") filtre.projet = TOUS;
     var box = $("pj-list"), sel = $("pj-sel");
-    var items = [{ p: TOUS, nom: "Tous les projets", n: tous.length }].concat(liste.map(function (p) { return { p: p, nom: p, n: n[p] || 0 }; }));
-    // Mise à jour sur place : les boutons existants sont réutilisés, l'ordre suit la liste.
+    var items = [{ p: TOUS, nom: T("All projects", "Tous les projets"), n: tous.length }].concat(liste.map(function (p) { return { p: p, nom: p, n: n[p] || 0 }; }));
+    // Updated in place: existing buttons are reused, the order follows the list.
     var ancien = {};
     Array.prototype.forEach.call(box.children, function (b) { ancien[b.getAttribute("data-p")] = b; });
     items.forEach(function (it, i) {
@@ -603,11 +622,12 @@ mark { background: transparent; color: var(--sun); font-weight: 600; text-decora
     }
     if (document.activeElement !== sel) sel.value = filtre.projet;
     var nb = DECS.length, nr = DECS.filter(function (x) { return x.statut === "remplacee"; }).length;
-    // Rien de lu (chargement ou erreur) : pas de faux zéro.
-    if (etatDb !== "ok" && !nb) { $("total").textContent = "-"; $("total-l").textContent = "décisions"; $("total-sub").textContent = ""; return; }
+    // Nothing read (loading or error): no false zero.
+    if (etatDb !== "ok" && !nb) { $("total").textContent = "-"; $("total-l").textContent = T("decisions", "décisions"); $("total-sub").textContent = ""; return; }
     $("total").textContent = String(nb - nr);
-    $("total-l").textContent = nb - nr > 1 ? "décisions en vigueur" : "décision en vigueur";
-    $("total-sub").textContent = nr ? nr + (nr > 1 ? " remplacées" : " remplacée") + ", " + liste.length + (liste.length > 1 ? " projets" : " projet") : (liste.length ? liste.length + (liste.length > 1 ? " projets" : " projet") : "");
+    $("total-l").textContent = nb - nr > 1 ? T("decisions in force", "décisions en vigueur") : T("decision in force", "décision en vigueur");
+    $("total-sub").textContent = (nr ? nr + (nr > 1 ? T(" replaced", " remplacées") : T(" replaced", " remplacée")) + ", " : "")
+      + (nr || liste.length ? liste.length + (liste.length > 1 ? T(" projects", " projets") : T(" project", " projet")) : "");
   }
 
   function setEtat(ton, titre, texte, bouton) {
@@ -626,47 +646,56 @@ mark { background: transparent; color: var(--sun); font-weight: 600; text-decora
     var focus = document.activeElement;
     var res = $("result");
     $("etat").hidden = true;
-    // La barre reste tant que des décisions sont affichées, même si la lecture s'interrompt : la recherche active reste visible.
+    // The bar stays as long as decisions are shown, even if reading stops: the active search stays visible.
     $("tools").hidden = !DECS.length;
     res.hidden = $("tools").hidden;
     var al = $("alerte");
     al.hidden = !(etatDb === "err" && DECS.length);
-    al.textContent = al.hidden ? "" : "Lecture interrompue" + (errCode ? " (" + errCode + ")" : "") + " : ce qui est affiché peut ne plus être à jour, recharge la page.";
+    al.textContent = al.hidden ? "" : T("Reading interrupted", "Lecture interrompue") + (errCode ? " (" + errCode + ")" : "")
+      + T(": what is shown may be out of date, reload the page.", " : ce qui est affiché peut ne plus être à jour, recharge la page.");
 
-    if (etatDb === "charge") { list.textContent = ""; setEtat("info", "Lecture du registre…", ""); return; }
+    if (etatDb === "charge") { list.textContent = ""; setEtat("info", T("Reading the log…", "Lecture du registre…"), ""); return; }
     if (etatDb === "sans") {
       list.textContent = "";
-      setEtat("info", "Ouvre ce registre depuis claude.ai",
-        "Les décisions sont stockées avec l'artefact publié : ici, la page ne peut pas les lire.");
+      setEtat("info", T("Open this log from claude.ai", "Ouvre ce registre depuis claude.ai"),
+        T("The decisions are stored with the published artifact: the page cannot read them here.",
+          "Les décisions sont stockées avec l'artefact publié : ici, la page ne peut pas les lire."));
       return;
     }
     if (etatDb === "err" && !DECS.length) {
       list.textContent = "";
-      setEtat("err", "Le registre n'a pas pu être lu", "Recharge la page dans un moment" + (errCode ? " (" + errCode + ")" : "") + ".");
+      setEtat("err", T("The log could not be read", "Le registre n'a pas pu être lu"), T("Reload the page in a moment", "Recharge la page dans un moment") + (errCode ? " (" + errCode + ")" : "") + ".");
       return;
     }
     if (!DECS.length) {
       list.textContent = "";
-      setEtat("vide", "Aucune décision encore", "Elles arrivent après chaque quiz appliqué : Claude y note ce qui a été tranché, avec le lien vers le quiz.");
+      setEtat("vide", T("No decision yet", "Aucune décision encore"),
+        T("They arrive after each quiz is applied: Claude notes what was settled here, with the link to the quiz.",
+          "Elles arrivent après chaque quiz appliqué : Claude y note ce qui a été tranché, avec le lien vers le quiz."));
       return;
     }
 
     var vis = visibles(false);
-    var nPj = filtre.projet ? " dans " + filtre.projet : "";
+    var nPj = filtre.projet ? T(" in ", " dans ") + filtre.projet : "";
     res.textContent = "";
-    if (ts.length) res.append(h("strong", null, String(vis.length)), (vis.length > 1 ? " décisions trouvées" : " décision trouvée") + " pour « " + filtre.texte.trim() + " »" + nPj);
-    else res.append(h("strong", null, String(vis.length)), (vis.length > 1 ? " décisions" : " décision") + nPj + (filtre.remplacees ? "" : ", sans les remplacées"));
+    if (ts.length) res.append(h("strong", null, String(vis.length)), (vis.length > 1 ? T(" decisions found", " décisions trouvées") : T(" decision found", " décision trouvée"))
+      + T(" for ", " pour ") + cite(filtre.texte.trim()) + nPj);
+    else res.append(h("strong", null, String(vis.length)), (vis.length > 1 ? T(" decisions", " décisions") : T(" decision", " décision")) + nPj
+      + (filtre.remplacees ? "" : T(", without the replaced ones", ", sans les remplacées")));
 
     if (!vis.length) {
       list.textContent = "";
       var autres = filtre.projet ? visibles(true).length : 0;
-      setEtat("vide", "Rien ici",
-        ts.length ? "Aucune décision ne contient « " + filtre.texte.trim() + " »" + nPj + (autres ? ", mais " + autres + " ailleurs." : ".") : filtre.projet ? "Ce projet n'a que des décisions remplacées." : "Toutes les décisions ont été remplacées.",
-        { texte: autres ? "Chercher dans tous les projets" : "Tout afficher", fn: function () { if (autres) choisir(TOUS); else toutAfficher(); } });
+      setEtat("vide", T("Nothing here", "Rien ici"),
+        ts.length ? T("No decision contains ", "Aucune décision ne contient ") + cite(filtre.texte.trim()) + nPj
+            + (autres ? T(", but " + autres + " elsewhere.", ", mais " + autres + " ailleurs.") : ".")
+          : filtre.projet ? T("This project only has replaced decisions.", "Ce projet n'a que des décisions remplacées.")
+          : T("All the decisions have been replaced.", "Toutes les décisions ont été remplacées."),
+        { texte: autres ? T("Search all projects", "Chercher dans tous les projets") : T("Show everything", "Tout afficher"), fn: function () { if (autres) choisir(TOUS); else toutAfficher(); } });
       return;
     }
 
-    // Projet (ordre de la décision la plus récente), puis jour, puis heure.
+    // Project (order of the most recent decision), then day, then time.
     var groupes = [], parPj = {};
     vis.forEach(function (x) {
       var g = parPj[x.projet];
@@ -689,13 +718,13 @@ mark { background: transparent; color: var(--sun); font-weight: 600; text-decora
     });
     list.textContent = "";
     list.appendChild(frag);
-    // Une carte déplacée perd le focus : on le lui rend sans faire défiler.
+    // A card that moved loses focus: give it back without scrolling.
     if (focus && focus !== document.activeElement && list.contains(focus)) focus.focus({ preventScroll: true });
   }
 
   /* ---------- Actions ---------- */
-  // Changer de projet repart du début de la liste : la barre est collante, on vise donc la ligne de résultat
-  // juste sous elle (saut direct, la liste vient de changer sous les yeux).
+  // Changing project starts again from the top of the list: the bar is sticky, so aim for the result line
+  // right below it (direct jump, the list just changed before their eyes).
   function choisir(p) {
     filtre.projet = p; lsSet(LS_PJ, p);
     render();
@@ -710,7 +739,7 @@ mark { background: transparent; color: var(--sun); font-weight: 600; text-decora
     lsSet(LS_PJ, ""); lsSet(LS_RE, "1");
     render();
   }
-  // Un saut court peut défiler ; un long saut arrive directement, sans défiler sous les yeux.
+  // A short jump may scroll; a long one lands directly, without scrolling before their eyes.
   function place(el, haut) {
     var r = el.getBoundingClientRect();
     var loin = Math.abs(r.top) > window.innerHeight * 1.2;
@@ -721,7 +750,7 @@ mark { background: transparent; color: var(--sun); font-weight: 600; text-decora
     var x = PAR_ID[id];
     if (!x) return;
     if (!document.getElementById("d-" + id)) {
-      // La cible est filtrée : on élargit juste ce qu'il faut.
+      // The target is filtered out: widen just enough.
       if (filtre.projet && filtre.projet !== x.projet) filtre.projet = x.projet;
       if (x.statut === "remplacee") filtre.remplacees = true;
       if (!correspond(x, termes())) { filtre.texte = ""; $("q").value = ""; }
@@ -744,7 +773,7 @@ mark { background: transparent; color: var(--sun); font-weight: 600; text-decora
   q.addEventListener("input", function () {
     filtre.texte = q.value;
     $("q-x").hidden = !q.value; $("q-kbd").hidden = !!q.value;
-    // Une frappe rapide ne rend qu'une fois par image.
+    // Fast typing only renders once per frame.
     if (!saisieT) saisieT = requestAnimationFrame(function () { saisieT = 0; render(); });
   });
   q.addEventListener("keydown", function (e) {
@@ -763,26 +792,26 @@ mark { background: transparent; color: var(--sun); font-weight: 600; text-decora
     e.preventDefault(); q.focus(); q.select();
   });
 
-  /* ---------- Lecture ---------- */
+  /* ---------- Reading ---------- */
   function setLive(t, err) { var l = $("live"); l.textContent = t; l.classList.toggle("err", !!err); }
   render();
   var use = window.claude && window.claude.use ? window.claude.use("db") : Promise.resolve(null);
   Promise.resolve(use).then(function (db) {
-    if (!db) { etatDb = "sans"; setLive("Hors de claude.ai : registre non lu", true); render(); return; }
+    if (!db) { etatDb = "sans"; setLive(T("Outside claude.ai: log not read", "Hors de claude.ai : registre non lu"), true); render(); return; }
     db.collection("decisions").onSnapshot(function (snap) {
       charger(snap.docs);
       etatDb = "ok"; errCode = "";
-      setLive(snap.metadata && snap.metadata.fromCache ? "Mise à jour en cours…" : "À jour, se met à jour tout seul");
+      setLive(snap.metadata && snap.metadata.fromCache ? T("Updating…", "Mise à jour en cours…") : T("Up to date, updates on its own", "À jour, se met à jour tout seul"));
       render();
     }, function (e) {
-      errCode = (e && e.code) || "erreur";
+      errCode = (e && e.code) || T("error", "erreur");
       etatDb = "err";
-      setLive("Lecture interrompue (" + errCode + ") : recharge la page", true);
+      setLive(T("Reading interrupted (", "Lecture interrompue (") + errCode + T("): reload the page", ") : recharge la page"), true);
       render();
     });
   }).catch(function (e) {
-    etatDb = "err"; errCode = (e && e.code) || "erreur";
-    setLive("Stockage indisponible (" + errCode + ")", true);
+    etatDb = "err"; errCode = (e && e.code) || T("error", "erreur");
+    setLive(T("Storage unavailable (", "Stockage indisponible (") + errCode + ")", true);
     render();
   });
 })();

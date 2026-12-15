@@ -1,5 +1,5 @@
 {
- "_": "Textes de l'interface du quiz. page : les marqueurs {{clé}} de template.html, tels qu'ils s'écrivent à cet endroit du gabarit (contenu d'une chaîne JavaScript ou texte HTML). build : ce que build.py affiche ou écrit lui-même. themes : description des thèmes livrés dans l'aperçu, quand elle diffère de celle du thème.",
+ "_": "Interface texts of the quiz. page: the {{key}} markers of template.html, exactly as they are written at that spot of the template (content of a JavaScript string or HTML text). build: what build.py prints or writes itself. themes: description of the built-in themes in the preview, when it differs from the theme's own.",
  "page": {
   "poids_leger": "light",
   "poids_moyen": "medium",
